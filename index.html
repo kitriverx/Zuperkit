@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>zuperkit • Trading Journal & PnL Flex Card</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Serif+JP:wght@900&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-page: #07080c;
+      --bg-card: #11131a;
+      --accent-badge: #10b981;
+      --chart-line: #f43f5e;
+      --chart-fill: #fb7185;
+      --model-cloak: #181a24;
+      --model-aura: #ef4444;
+      --kanji-color: #ef4444;
+      --bg-blur: 4px;
+      --bg-dim: 0.72;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Prompt', sans-serif;
+      background-color: var(--bg-page);
+      color: #f3f4f6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-tech { font-family: 'Chakra Petch', sans-serif; }
+    .font-kanji { font-family: 'Noto Serif JP', serif; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+
+    /* Glow & Card Effects */
+    .card-shell {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
+    }
+    .badge-glow {
+      background: linear-gradient(135deg, var(--accent-badge), color-mix(in srgb, var(--accent-badge) 72%, #000));
+      box-shadow: 0 0 28px color-mix(in srgb, var(--accent-badge) 55%, transparent);
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+      background: transparent;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; }
+  </style>
+</head>
+<body class="relative pb-16">
+
+  <!-- Global Custom Wallpaper Layer -->
+  <div id="pageBgLayer" class="fixed inset-0 z-0 pointer-events-none bg-cover bg-center transition-all duration-300" style="filter: blur(var(--bg-blur));"></div>
+  <div id="pageDimLayer" class="fixed inset-0 z-0 pointer-events-none transition-all duration-300" style="background: rgba(7, 8, 12, var(--bg-dim));"></div>
+
+  <!-- Main Wrapper -->
+  <div class="relative z-10 max-w-4xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+    <!-- Top Navigation & Action Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 mb-4 bg-transparent border border-white/15 rounded-2xl px-3.5 py-2.5">
+      <div class="flex items-center gap-2.5">
+        <div id="headerDot" class="w-3 h-3 rounded-full" style="background: var(--accent-badge); box-shadow: 0 0 12px var(--accent-badge);"></div>
+        <div>
+          <h1 id="headerBrand" class="font-tech font-bold text-base sm:text-lg tracking-wider text-white leading-none">ZUPERKIT</h1>
+          <p class="text-[11px] text-gray-400">Personal Trading Journal</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="openAddTradeModal()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 active:scale-95 transition">
+          + บันทึกไม้
+        </button>
+        <button onclick="toggleDrawer('mt5ImportModal')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 active:scale-95 transition">
+          📥 นำเข้า MT5
+        </button>
+        <button onclick="toggleDrawer('customizerDrawer')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 text-white border border-white/15 hover:bg-white/20 active:scale-95 transition">
+          🎨 ปรับแต่งสี/พื้นหลัง
+        </button>
+        <button onclick="exportBackupJSON()" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition" title="ดาวน์โหลดไฟล์สำรองข้อมูลและธีม">
+          สำรอง JSON
+        </button>
+        <label class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 active:scale-95 transition cursor-pointer" title="นำเข้าไฟล์สำรองข้อมูลและธีม">
+          กู้คืน JSON
+          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+    </header>
+
+    <!-- HERO: PNL FLEX CARD -->
+    <section id="flexCard" class="card-shell relative rounded-3xl overflow-hidden mb-5 transition-all duration-300">
+      <!-- Large Kanji Watermark -->
+      <div id="kanjiDisplay" class="font-kanji font-black select-none pointer-events-none absolute right-6 sm:right-12 top-1/2 -translate-y-1/2 text-[130px] sm:text-[190px] leading-none opacity-20 transition-colors duration-300" style="color: var(--kanji-color); text-shadow: 0 0 40px var(--kanji-color);">
+        神
+      </div>
+
+      <!-- Card Foreground Content -->
+      <div class="relative z-20 p-5 sm:p-7 flex flex-col justify-between min-h-[250px] sm:min-h-[280px]">
+        <!-- Top Tag & Handle -->
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 mb-2.5">
+            <span class="w-2 h-2 rounded-full animate-ping" style="background: var(--accent-badge);"></span>
+            <span id="cardTagText" class="font-tech text-xs font-bold tracking-widest uppercase text-white">ZUPERKIT • VERIFIED PNL</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-gray-300">
+            <span id="cardHandleText" class="font-medium text-white/90">@zuperkit</span>
+            <span>•</span>
+            <span id="cardDateRange">2026.11.21 – 2026.12.03</span>
+          </div>
+        </div>
+
+        <!-- Main PnL Metric Display -->
+        <div class="my-4 max-w-[82%] sm:max-w-[75%]">
+          <div class="flex items-center gap-2 mb-1">
+            <span id="displayModeLabel" class="text-xs uppercase tracking-wider text-gray-300 font-medium">กำไรสุทธิ (NET PROFIT)</span>
+            <button onclick="cycleHeroMetric()" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-gray-200 border border-white/15 transition">
+              สลับตัวเลข ↻
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-baseline gap-2.5">
+            <span id="heroMainValue" class="font-tech font-bold text-4xl sm:text-6xl tracking-tight text-white drop-shadow">
+              +$135.13
+            </span>
+            <span id="heroPercentBadge" class="badge-glow font-tech font-bold text-sm sm:text-lg px-3 py-1 rounded-xl text-black">
+              +67.57%
+            </span>
+          </div>
+        </div>
+
+        <!-- Bottom Mini Stats Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 pt-3 border-t border-white/15">
+          <div>
+            <p class="text-[11px] text-gray-400">เงินฝากเริ่มต้น</p>
+            <p id="statDeposit" class="font-tech font-bold text-sm sm:text-base text-white">$200.00</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-gray-400">Balance ล่าสุด</p>
+            <p id="statBalance" class="font-tech font-bold text-sm sm:text-base text-emerald-400">$335.13</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-gray-400">Win Rate</p>
+            <p id="statWinRate" class="font-tech font-bold text-sm sm:text-base text-amber-300">18.75% <span class="text-[11px] font-normal text-gray-400">(6/32)</span></p>
+          </div>
+          <div>
+            <p class="text-[11px] text-gray-400">ค่าธรรมเนียม / Swap</p>
+            <p id="statFees" class="font-tech font-bold text-sm sm:text-base text-rose-400">-$5.55</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- View Switcher Tabs -->
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <div class="inline-flex bg-transparent p-1 rounded-2xl border border-white/15">
+        <button id="tabChartBtn" onclick="switchView('chart')" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white/15 text-white transition">
+          📈 กราฟเติบโตพอร์ต
+        </button>
+        <button id="tabTableBtn" onclick="switchView('table')" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-gray-400 hover:text-white transition">
+          📋 ประวัติเทรด (<span id="tradeCountTab">32</span>)
+        </button>
+      </div>
+
+      <!-- Asset Filter -->
+      <div class="inline-flex bg-transparent p-1 rounded-2xl border border-white/15 text-xs">
+        <button onclick="setAssetFilter('ALL')" data-filter="ALL" class="filter-btn px-2.5 py-1 rounded-xl bg-white/15 text-white font-medium">ทั้งหมด</button>
+        <button onclick="setAssetFilter('XAUUSD')" data-filter="XAUUSD" class="filter-btn px-2.5 py-1 rounded-xl text-gray-400 hover:text-white">XAUUSD</button>
+        <button onclick="setAssetFilter('BTCUSD')" data-filter="BTCUSD" class="filter-btn px-2.5 py-1 rounded-xl text-gray-400 hover:text-white">BTCUSD</button>
+      </div>
+    </div>
+
+    <!-- SECTION 1: EQUITY CURVE CHART -->
+    <section id="chartSection" class="bg-transparent border border-white/15 rounded-3xl p-4 sm:p-6 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-bold text-sm sm:text-base text-white">เส้นทางการเติบโตของพอร์ต (Equity Curve)</h2>
+          <p id="chartSubtitle" class="text-xs text-gray-300 drop-shadow">แสดงยอดสะสมรายไม้จากทุนเริ่มต้น $200.00 (แตะหรือชี้ที่กราฟเพื่อดูรายละเอียด)</p>
+        </div>
+        <div id="assetSummaryPill" class="text-xs px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-gray-200 font-tech">
+          รวม 32 ไม้ • Win 6 / Loss 26
+        </div>
+      </div>
+
+      <!-- Chart Style & Quick Color Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="inline-flex bg-white/5 p-1 rounded-xl border border-white/10 text-xs">
+          <button onclick="setChartStyle('smooth')" data-chart-style="smooth" class="chart-style-btn px-2.5 py-1 rounded-lg bg-white/15 text-white font-medium transition">
+            〰️ เส้นโค้งมน
+          </button>
+          <button onclick="setChartStyle('sharp')" data-chart-style="sharp" class="chart-style-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition">
+            📈 เส้นตรง
+          </button>
+          <button onclick="setChartStyle('bars')" data-chart-style="bars" class="chart-style-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition">
+            📊 แท่งกำไร/ขาดทุน
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-[11px] text-gray-300">
+          <label class="inline-flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-xl border border-white/10 cursor-pointer">
+            <span>สีเส้น</span>
+            <input type="color" id="quickChartLine" style="width:22px;height:22px;border-radius:6px;" onchange="syncQuickChartColor()" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 bg-white/5 px-2 py-1 rounded-xl border border-white/10 cursor-pointer">
+            <span>สีฟิลล์</span>
+            <input type="color" id="quickChartFill" style="width:22px;height:22px;border-radius:6px;" onchange="syncQuickChartColor()" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Interactive SVG Line Chart Container -->
+      <div class="relative w-full h-64 sm:h-80 select-none">
+        <svg id="equitySvg" class="w-full h-full overflow-visible"></svg>
+        <!-- Tooltip -->
+        <div id="chartTooltip" class="hidden pointer-events-none absolute z-30 bg-gray-950/95 border border-white/20 rounded-xl px-3 py-2 text-xs shadow-2xl min-w-[165px]"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: TRADE LOG TABLE -->
+    <section id="tableSection" class="hidden bg-transparent border border-white/15 rounded-3xl p-4 sm:p-6 mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="font-bold text-sm sm:text-base text-white">ตารางบันทึกออเดอร์ทั้งหมด</h2>
+        <input type="text" id="searchInput" oninput="renderAll()" placeholder="ค้นหาคู่เงิน, Buy/Sell, วันที่..." class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-white/40 w-full sm:w-56" />
+      </div>
+
+      <div class="overflow-x-auto max-h-[460px] overflow-y-auto rounded-2xl border border-white/10">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-white/10 text-gray-300 sticky top-0">
+            <tr>
+              <th class="py-2.5 px-3">#</th>
+              <th class="py-2.5 px-3">วัน-เวลา</th>
+              <th class="py-2.5 px-3">สินทรัพย์</th>
+              <th class="py-2.5 px-3">ฝั่ง</th>
+              <th class="py-2.5 px-3">ราคาเข้า → ออก</th>
+              <th class="py-2.5 px-3 text-right">กำไร/ขาดทุน</th>
+              <th class="py-2.5 px-3 text-right">พอร์ตสะสม</th>
+              <th class="py-2.5 px-2 text-center">ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody" class="divide-y divide-white/10"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MT5 IMPORT MODAL -->
+  <div id="mt5ImportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#12141d] border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+        <div>
+          <h3 class="font-bold text-base text-white">📥 นำเข้าประวัติการเทรดจาก MT5</h3>
+          <p class="text-[11px] text-gray-400">ไม่ต้องกรอกเวลาหรือผลแพ้-ชนะเอง ระบบดึงข้อมูลให้</p>
+        </div>
+        <button onclick="toggleDrawer('mt5ImportModal')" class="w-8 h-8 rounded-full bg-white/10 text-gray-300 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="bg-white/5 p-3 rounded-2xl border border-white/10">
+          <label class="block text-gray-300 font-medium mb-1.5">1. เลือกไฟล์ประวัติจาก MT5 (.html / .htm / .csv / .txt)</label>
+          <input type="file" id="mt5FileInput" accept=".html,.htm,.csv,.txt" onchange="handleMt5FileUpload(event)" class="block w-full text-xs text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-medium file:bg-cyan-500/20 file:text-cyan-300 hover:file:bg-cyan-500/30" />
+        </div>
+
+        <div>
+          <label class="block text-gray-300 font-medium mb-1">2. หรือวางข้อความประวัติที่คัดลอกจากแอป MT5 บนมือถือ</label>
+          <textarea id="mt5RawText" rows="6" placeholder="ตัวอย่างบรรทัดที่คัดลอกมาจาก MT5:&#10;2026.12.03 14:37:53 XAUUSD Buy 0.03 3740.85 -> 3762.12 +63.81&#10;หรือวางข้อมูล CSV / ตารางประวัติที่ก๊อปมาได้เลย" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <label class="inline-flex items-center gap-2 text-gray-300 cursor-pointer">
+            <input type="checkbox" id="mt5ReplaceMode" class="rounded accent-cyan-400" />
+            <span>แทนที่ข้อมูลเดิมทั้งหมด (ไม่ติ๊ก = เพิ่มต่อจากของเดิม)</span>
+          </label>
+        </div>
+
+        <div id="mt5PreviewStatus" class="text-[11px] text-cyan-300 min-h-[16px]"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button onclick="toggleDrawer('mt5ImportModal')" class="px-4 py-2 rounded-xl bg-white/10 text-gray-300 hover:text-white">ปิด</button>
+          <button onclick="processMt5Import()" class="px-5 py-2 rounded-xl font-bold bg-cyan-400 text-black hover:bg-cyan-300 transition">
+            นำเข้าข้อมูล MT5
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOMIZER MODAL / DRAWER -->
+  <div id="customizerDrawer" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#12141d] border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+        <h3 class="font-bold text-base text-white">🎨 ปรับแต่งสีโมเดล กราฟ & พื้นหลัง zuperkit</h3>
+        <button onclick="toggleDrawer('customizerDrawer')" class="w-8 h-8 rounded-full bg-white/10 text-gray-300 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Preset Themes -->
+      <div class="mb-4">
+        <label class="block text-xs text-gray-400 mb-2">ธีมสำเร็จรูป (กดเปลี่ยนทันที)</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <button onclick="applyPreset('crimsonWave')" class="py-2 px-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-rose-200 font-medium hover:bg-rose-900/50">Crimson Wave</button>
+          <button onclick="applyPreset('cyber')" class="py-2 px-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 font-medium hover:bg-emerald-900/50">Cyber Emerald</button>
+          <button onclick="applyPreset('gold')" class="py-2 px-2.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 font-medium hover:bg-amber-900/50">Royal Gold</button>
+          <button onclick="applyPreset('shadow')" class="py-2 px-2.5 rounded-xl bg-purple-950/50 border border-purple-500/40 text-purple-200 font-medium hover:bg-purple-900/50">Shadow Purple</button>
+        </div>
+      </div>
+
+      <!-- Color Pickers Grid -->
+      <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีเส้นกราฟ</span>
+          <input type="color" id="pickChartLine" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีไล่ฟิลล์ใต้กราฟ</span>
+          <input type="color" id="pickChartFill" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีชุดโมเดล</span>
+          <input type="color" id="pickCloak" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีดวงตา & ออร่า</span>
+          <input type="color" id="pickAura" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีป้ายเปอร์เซ็นต์</span>
+          <input type="color" id="pickBadge" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีอักษรคันจิ</span>
+          <input type="color" id="pickKanji" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีพื้นหลังการ์ด</span>
+          <input type="color" id="pickCardBg" onchange="updateThemeFromInputs()" />
+        </div>
+        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl border border-white/10">
+          <span>สีพื้นหลังเว็บ</span>
+          <input type="color" id="pickPageBg" onchange="updateThemeFromInputs()" />
+        </div>
+      </div>
+
+      <!-- Text & Kanji Customization -->
+      <div class="grid grid-cols-3 gap-2 mb-4 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">ชื่อป้ายแท็ก</label>
+          <input type="text" id="inputTag" oninput="updateThemeFromInputs()" class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">แฮนเดิล (@)</label>
+          <input type="text" id="inputHandle" oninput="updateThemeFromInputs()" class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">อักษรคันจิ</label>
+          <input type="text" id="inputKanji" maxlength="2" oninput="updateThemeFromInputs()" class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white text-center font-kanji" />
+        </div>
+      </div>
+
+      <!-- Wallpaper Image & Sliders -->
+      <div class="bg-white/5 p-3.5 rounded-2xl border border-white/10 mb-4 text-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-medium text-white">🖼️ รูปภาพพื้นหลังที่ชอบ</span>
+          <div class="flex gap-1.5">
+            <label class="px-3 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 cursor-pointer hover:bg-indigo-500/35">
+              อัปโหลดรูป
+              <input type="file" accept="image/*" class="hidden" onchange="handleBgUpload(event)" />
+            </label>
+            <button onclick="clearBgImage()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-gray-300 hover:text-white">ลบรูป</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-gray-400 mb-1">หรือวางลิงก์รูปภาพ (URL แนะนำเพื่อความเสถียร)</label>
+          <input type="url" id="inputBgUrl" placeholder="https://example.com/wallpaper.jpg" onchange="updateThemeFromInputs()" class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white placeholder-gray-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <div class="flex justify-between text-gray-400 mb-1">
+              <span>ความมืดทับรูป</span>
+              <span id="dimValText">72%</span>
+            </div>
+            <input type="range" id="rangeDim" min="10" max="95" value="72" oninput="updateThemeFromInputs()" class="w-full accent-emerald-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-gray-400 mb-1">
+              <span>ความเบลอพื้นหลัง</span>
+              <span id="blurValText">4px</span>
+            </div>
+            <input type="range" id="rangeBlur" min="0" max="20" value="4" oninput="updateThemeFromInputs()" class="w-full accent-emerald-400" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="resetAllDefaults()" class="px-3 py-2 rounded-xl text-xs bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25">
+          รีเซ็ตค่าเริ่มต้น
+        </button>
+        <button onclick="toggleDrawer('customizerDrawer')" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-black hover:bg-emerald-400">
+          บันทึกและปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD TRADE MODAL -->
+  <div id="addTradeModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#12141d] border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+        <h3 class="font-bold text-base text-white">+ บันทึกไม้เทรดใหม่</h3>
+        <button onclick="toggleDrawer('addTradeModal')" class="w-8 h-8 rounded-full bg-white/10 text-gray-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="submitNewTrade(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-gray-400 mb-1">สินทรัพย์ (Symbol)</label>
+            <input type="text" id="newSymbol" value="XAUUSD" required class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white uppercase" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">ฝั่ง (Side)</label>
+            <select id="newSide" class="w-full px-3 py-2 rounded-xl bg-[#1a1d29] border border-white/15 text-white">
+              <option value="Buy">Buy</option>
+              <option value="Sell">Sell</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-gray-400 mb-1">Lot</label>
+            <input type="number" step="0.01" id="newLot" value="0.03" required class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">ราคาเข้า</label>
+            <input type="number" step="any" id="newOpen" placeholder="3760.00" required class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">ราคาออก</label>
+            <input type="number" step="any" id="newClose" placeholder="3775.00" required class="w-full px-2.5 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-gray-400 mb-1">กำไร/ขาดทุน ($) *ใส่ - หากแพ้</label>
+            <input type="number" step="0.01" id="newPnl" placeholder="45.00 หรือ -10.50" required class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-bold" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">ค่าธรรมเนียมเพิ่ม ($)</label>
+            <input type="number" step="0.01" id="newFee" value="0.00" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-gray-400 mb-1">วัน-เวลาที่ปิดออเดอร์</label>
+          <input type="text" id="newTime" required class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl font-bold bg-emerald-500 text-black hover:bg-emerald-400 transition mt-2">
+          บันทึกเข้าพอร์ต zuperkit
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'zuperkit_journal_v3';
+
+    // Real 32 Trades Dataset (2026.11.21 - 2026.12.03)
+    const INITIAL_TRADES = [
+      { id: 1, time: '2026.11.21 06:15:42', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 55786.28, close: 55518.56, pnl: -8.03 },
+      { id: 2, time: '2026.11.22 08:14:33', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 59028.46, close: 59161.59, pnl: -4.00 },
+      { id: 3, time: '2026.11.22 13:35:24', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 60677.27, close: 60804.63, pnl: -3.82 },
+      { id: 4, time: '2026.11.22 16:22:30', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 60829.78, close: 61132.24, pnl: -9.08 },
+      { id: 5, time: '2026.11.22 23:00:53', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 60904.99, close: 61116.48, pnl: -6.34 },
+      { id: 6, time: '2026.11.23 00:33:34', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 61121.69, close: 61341.45, pnl: -6.59 },
+      { id: 7, time: '2026.11.23 10:47:51', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3619.93, close: 3623.59, pnl: -10.98 },
+      { id: 8, time: '2026.11.23 13:24:56', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3623.60, close: 3627.67, pnl: -12.21 },
+      { id: 9, time: '2026.11.24 14:00:03', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3643.25, close: 3613.63, pnl: 88.86 },
+      { id: 10, time: '2026.11.25 11:13:24', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3530.29, close: 3526.59, pnl: -11.10 },
+      { id: 11, time: '2026.11.25 16:57:50', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3456.95, close: 3461.30, pnl: -13.05 },
+      { id: 12, time: '2026.11.25 17:00:08', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3465.71, close: 3470.01, pnl: -12.90 },
+      { id: 13, time: '2026.11.27 06:46:24', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3649.71, close: 3653.00, pnl: -9.87 },
+      { id: 14, time: '2026.11.27 06:55:02', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3653.01, close: 3655.02, pnl: -6.03 },
+      { id: 15, time: '2026.11.27 07:59:50', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3661.42, close: 3658.41, pnl: -9.03 },
+      { id: 16, time: '2026.11.27 11:39:24', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3658.37, close: 3676.20, pnl: 53.49 },
+      { id: 17, time: '2026.11.27 14:21:43', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3674.39, close: 3641.42, pnl: 98.91 },
+      { id: 18, time: '2026.11.28 16:19:58', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 59235.85, close: 59355.28, pnl: 3.58 },
+      { id: 19, time: '2026.11.29 13:22:26', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 58865.07, close: 59070.48, pnl: -6.16 },
+      { id: 20, time: '2026.11.29 13:22:29', symbol: 'BTCUSD', side: 'Sell', lot: 0.03, open: 59084.15, close: 59172.78, pnl: -2.66 },
+      { id: 21, time: '2026.11.29 22:52:29', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 59297.02, close: 59195.46, pnl: -3.05 },
+      { id: 22, time: '2026.11.29 23:05:59', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 59191.98, close: 59086.35, pnl: -3.17 },
+      { id: 23, time: '2026.11.30 09:31:56', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 59568.41, close: 59184.00, pnl: -11.53 },
+      { id: 24, time: '2026.11.30 14:53:55', symbol: 'BTCUSD', side: 'Buy', lot: 0.03, open: 59153.35, close: 58687.04, pnl: -13.99 },
+      { id: 25, time: '2026.12.01 17:59:05', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3601.54, close: 3599.27, pnl: -6.81 },
+      { id: 26, time: '2026.12.01 17:59:42', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3599.25, close: 3597.22, pnl: -6.09 },
+      { id: 27, time: '2026.12.01 23:59:47', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3599.83, close: 3595.86, pnl: -11.91 },
+      { id: 28, time: '2026.12.02 00:35:08', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3599.30, close: 3594.14, pnl: -15.48 },
+      { id: 29, time: '2026.12.02 04:02:48', symbol: 'XAUUSD', side: 'Sell', lot: 0.03, open: 3588.13, close: 3593.14, pnl: -15.03 },
+      { id: 30, time: '2026.12.02 16:39:48', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3643.29, close: 3640.06, pnl: -9.69 },
+      { id: 31, time: '2026.12.02 19:49:40', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3640.06, close: 3660.27, pnl: 60.63 },
+      { id: 32, time: '2026.12.03 14:37:53', symbol: 'XAUUSD', side: 'Buy', lot: 0.03, open: 3740.85, close: 3762.12, pnl: 63.81 }
+    ];
+
+    const DEFAULT_THEME = {
+      cloak: '#181a24',
+      aura: '#ef4444',
+      badge: '#10b981',
+      chartLine: '#f43f5e',
+      chartFill: '#fb7185',
+      kanji: '#ef4444',
+      cardBg: '#11131a',
+      pageBg: '#07080c',
+      tag: 'ZUPERKIT • VERIFIED PNL',
+      handle: '@zuperkit',
+      kanjiText: '神',
+      bgImage: '',
+      dim: 72,
+      blur: 4
+    };
+
+    let state = {
+      deposit: 200.00,
+      commission: -5.55,
+      swap: 0.00,
+      trades: JSON.parse(JSON.stringify(INITIAL_TRADES)),
+      theme: { ...DEFAULT_THEME },
+      heroMode: 0,
+      assetFilter: 'ALL',
+      chartStyle: 'smooth',
+      activeView: 'chart'
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('zuperkit_journal_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed, theme: { ...DEFAULT_THEME, ...(parsed.theme || {}) } };
+        }
+      } catch (e) { console.warn('Storage read fallback:', e); }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        const lightState = { ...state, theme: { ...state.theme, bgImage: state.theme.bgImage.startsWith('http') ? state.theme.bgImage : '' } };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState)); } catch (_) {}
+      }
+    }
+
+    function applyTheme() {
+      const t = state.theme;
+      const root = document.documentElement;
+      root.style.setProperty('--model-cloak', t.cloak);
+      root.style.setProperty('--model-aura', t.aura);
+      root.style.setProperty('--accent-badge', t.badge);
+      root.style.setProperty('--chart-line', t.chartLine);
+      root.style.setProperty('--chart-fill', t.chartFill);
+      root.style.setProperty('--kanji-color', t.kanji);
+      root.style.setProperty('--bg-card', t.cardBg);
+      root.style.setProperty('--bg-page', t.pageBg);
+      root.style.setProperty('--bg-dim', (t.dim / 100).toFixed(2));
+      root.style.setProperty('--bg-blur', `${t.blur}px`);
+
+      document.getElementById('cardTagText').textContent = t.tag;
+      document.getElementById('cardHandleText').textContent = t.handle;
+      document.getElementById('kanjiDisplay').textContent = t.kanjiText;
+
+      const pageBgEl = document.getElementById('pageBgLayer');
+      if (t.bgImage) {
+        pageBgEl.style.backgroundImage = `url("${t.bgImage}")`;
+      } else {
+        pageBgEl.style.backgroundImage = 'none';
+      }
+
+      document.getElementById('pickChartLine').value = t.chartLine;
+      document.getElementById('pickChartFill').value = t.chartFill;
+      document.getElementById('quickChartLine').value = t.chartLine;
+      document.getElementById('quickChartFill').value = t.chartFill;
+      document.getElementById('pickCloak').value = t.cloak;
+      document.getElementById('pickAura').value = t.aura;
+      document.getElementById('pickBadge').value = t.badge;
+      document.getElementById('pickKanji').value = t.kanji;
+      document.getElementById('pickCardBg').value = t.cardBg;
+      document.getElementById('pickPageBg').value = t.pageBg;
+      document.getElementById('inputTag').value = t.tag;
+      document.getElementById('inputHandle').value = t.handle;
+      document.getElementById('inputKanji').value = t.kanjiText;
+      document.getElementById('inputBgUrl').value = t.bgImage.startsWith('http') ? t.bgImage : '';
+      document.getElementById('rangeDim').value = t.dim;
+      document.getElementById('rangeBlur').value = t.blur;
+      document.getElementById('dimValText').textContent = `${t.dim}%`;
+      document.getElementById('blurValText').textContent = `${t.blur}px`;
+    }
+
+    function syncQuickChartColor() {
+      state.theme.chartLine = document.getElementById('quickChartLine').value;
+      state.theme.chartFill = document.getElementById('quickChartFill').value;
+      applyTheme();
+      renderChart();
+      saveState();
+    }
+
+    function updateThemeFromInputs() {
+      const urlVal = document.getElementById('inputBgUrl').value.trim();
+      state.theme.chartLine = document.getElementById('pickChartLine').value;
+      state.theme.chartFill = document.getElementById('pickChartFill').value;
+      state.theme.cloak = document.getElementById('pickCloak').value;
+      state.theme.aura = document.getElementById('pickAura').value;
+      state.theme.badge = document.getElementById('pickBadge').value;
+      state.theme.kanji = document.getElementById('pickKanji').value;
+      state.theme.cardBg = document.getElementById('pickCardBg').value;
+      state.theme.pageBg = document.getElementById('pickPageBg').value;
+      state.theme.tag = document.getElementById('inputTag').value || 'ZUPERKIT • VERIFIED PNL';
+      state.theme.handle = document.getElementById('inputHandle').value || '@zuperkit';
+      state.theme.kanjiText = document.getElementById('inputKanji').value || '神';
+      if (urlVal) state.theme.bgImage = urlVal;
+      state.theme.dim = Number(document.getElementById('rangeDim').value);
+      state.theme.blur = Number(document.getElementById('rangeBlur').value);
+
+      applyTheme();
+      renderChart();
+      saveState();
+    }
+
+    function applyPreset(name) {
+      const presets = {
+        crimsonWave: { cloak: '#181a24', aura: '#f43f5e', badge: '#10b981', chartLine: '#f43f5e', chartFill: '#fb7185', kanji: '#f43f5e', cardBg: '#11131a', pageBg: '#07080c' },
+        cyber:       { cloak: '#0f172a', aura: '#06b6d4', badge: '#10b981', chartLine: '#10b981', chartFill: '#34d399', kanji: '#22d3ee', cardBg: '#0b1120', pageBg: '#040711' },
+        gold:        { cloak: '#1c1917', aura: '#f59e0b', badge: '#fbbf24', chartLine: '#f59e0b', chartFill: '#fbbf24', kanji: '#f59e0b', cardBg: '#141210', pageBg: '#090807' },
+        shadow:      { cloak: '#1e1b2e', aura: '#a855f7', badge: '#34d399', chartLine: '#a855f7', chartFill: '#c084fc', kanji: '#c084fc', cardBg: '#131022', pageBg: '#080612' }
+      };
+      if (presets[name]) {
+        state.theme = { ...state.theme, ...presets[name] };
+        applyTheme();
+        renderChart();
+        saveState();
+      }
+    }
+
+    function handleBgUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxW = 1280;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          state.theme.bgImage = canvas.toDataURL('image/jpeg', 0.78);
+          applyTheme();
+          saveState();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearBgImage() {
+      state.theme.bgImage = '';
+      document.getElementById('inputBgUrl').value = '';
+      applyTheme();
+      saveState();
+    }
+
+    function resetAllDefaults() {
+      if (!confirm('ต้องการรีเซ็ตการตั้งค่าสีและพื้นหลังกลับเป็นค่าเริ่มต้นใช่ไหม?')) return;
+      state.theme = { ...DEFAULT_THEME };
+      applyTheme();
+      renderChart();
+      saveState();
+    }
+
+    function cycleHeroMetric() {
+      state.heroMode = (state.heroMode + 1) % 3;
+      renderStats();
+      saveState();
+    }
+
+    function renderStats() {
+      const grossProfit = state.trades.reduce((sum, t) => sum + Number(t.pnl), 0);
+      const netProfit = grossProfit + state.commission + state.swap;
+      const balance = state.deposit + netProfit;
+      const wins = state.trades.filter(t => t.pnl > 0).length;
+      const total = state.trades.length;
+      const winRate = total > 0 ? (wins / total) * 100 : 0;
+
+      const netPct = (netProfit / state.deposit) * 100;
+      const grossPct = (grossProfit / state.deposit) * 100;
+
+      const labelEl = document.getElementById('displayModeLabel');
+      const mainEl = document.getElementById('heroMainValue');
+      const badgeEl = document.getElementById('heroPercentBadge');
+
+      if (state.heroMode === 0) {
+        labelEl.textContent = 'กำไรสุทธิ (NET PROFIT)';
+        mainEl.textContent = `${netProfit >= 0 ? '+' : ''}$${netProfit.toFixed(2)}`;
+        badgeEl.textContent = `${netPct >= 0 ? '+' : ''}${netPct.toFixed(2)}%`;
+      } else if (state.heroMode === 1) {
+        labelEl.textContent = 'กำไรขั้นต้นจากการเทรด (GROSS PNL)';
+        mainEl.textContent = `${grossProfit >= 0 ? '+' : ''}$${grossProfit.toFixed(2)}`;
+        badgeEl.textContent = `${grossPct >= 0 ? '+' : ''}${grossPct.toFixed(2)}%`;
+      } else {
+        labelEl.textContent = 'มูลค่าพอร์ตปัจจุบัน (BALANCE)';
+        mainEl.textContent = `$${balance.toFixed(2)}`;
+        badgeEl.textContent = `${netPct >= 0 ? '+' : ''}${netPct.toFixed(2)}%`;
+      }
+
+      document.getElementById('statDeposit').textContent = `$${state.deposit.toFixed(2)}`;
+      document.getElementById('statBalance').textContent = `$${balance.toFixed(2)}`;
+      document.getElementById('statWinRate').innerHTML = `${winRate.toFixed(2)}% <span class="text-[11px] font-normal text-gray-400">(${wins}/${total})</span>`;
+      document.getElementById('statFees').textContent = `$${(state.commission + state.swap).toFixed(2)}`;
+      document.getElementById('tradeCountTab').textContent = total;
+
+      if (total > 0) {
+        const firstDate = state.trades[0].time.split(' ')[0];
+        const lastDate = state.trades[total - 1].time.split(' ')[0];
+        document.getElementById('cardDateRange').textContent = `${firstDate} – ${lastDate}`;
+      }
+    }
+
+    function setAssetFilter(asset) {
+      state.assetFilter = asset;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === asset) {
+          btn.className = 'filter-btn px-2.5 py-1 rounded-xl bg-white/15 text-white font-medium';
+        } else {
+          btn.className = 'filter-btn px-2.5 py-1 rounded-xl text-gray-400 hover:text-white';
+        }
+      });
+      renderAll();
+    }
+
+    function setChartStyle(style) {
+      state.chartStyle = style;
+      syncChartStyleButtons();
+      renderChart();
+      saveState();
+    }
+
+    function syncChartStyleButtons() {
+      document.querySelectorAll('.chart-style-btn').forEach(btn => {
+        if (btn.dataset.chartStyle === state.chartStyle) {
+          btn.className = 'chart-style-btn px-2.5 py-1 rounded-lg bg-white/15 text-white font-medium transition';
+        } else {
+          btn.className = 'chart-style-btn px-2.5 py-1 rounded-lg text-gray-400 hover:text-white transition';
+        }
+      });
+    }
+
+    function getFilteredTrades() {
+      const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+      return state.trades.filter(t => {
+        const matchAsset = state.assetFilter === 'ALL' || t.symbol === state.assetFilter;
+        const matchSearch = !q || t.symbol.toLowerCase().includes(q) || t.side.toLowerCase().includes(q) || t.time.includes(q);
+        return matchAsset && matchSearch;
+      });
+    }
+
+    function buildSmoothPath(coords) {
+      if (coords.length === 0) return '';
+      if (coords.length === 1) return `M ${coords[0].x},${coords[0].y}`;
+      let d = `M ${coords[0].x},${coords[0].y}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const p0 = coords[i === 0 ? i : i - 1];
+        const p1 = coords[i];
+        const p2 = coords[i + 1];
+        const p3 = coords[i + 2 < coords.length ? i + 2 : i + 1];
+
+        const tension = 0.42;
+        const cp1x = p1.x + (p2.x - p0.x) * tension;
+        const cp1y = p1.y + (p2.y - p0.y) * tension;
+        const cp2x = p2.x - (p3.x - p1.x) * tension;
+        const cp2y = p2.y - (p3.y - p1.y) * tension;
+
+        d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+      }
+      return d;
+    }
+
+    function renderChart() {
+      const svg = document.getElementById('equitySvg');
+      const filtered = state.trades.filter(t => state.assetFilter === 'ALL' || t.symbol === state.assetFilter);
+      const wins = filtered.filter(t => t.pnl > 0).length;
+      const losses = filtered.length - wins;
+      const wr = filtered.length ? ((wins / filtered.length) * 100).toFixed(1) : '0.0';
+      document.getElementById('assetSummaryPill').textContent = `${state.assetFilter === 'ALL' ? 'รวม' : state.assetFilter} ${filtered.length} ไม้ • Win ${wins} / Loss ${losses} (${wr}%)`;
+
+      let running = state.deposit;
+      const points = [{ idx: 0, equity: running, label: 'เงินฝากเริ่มต้น', pnl: 0, time: 'Start' }];
+      filtered.forEach((t, i) => {
+        running += Number(t.pnl);
+        points.push({
+          idx: i + 1,
+          equity: Number(running.toFixed(2)),
+          label: `#${t.id} ${t.symbol} ${t.side}`,
+          pnl: Number(t.pnl),
+          time: t.time
+        });
+      });
+
+      const width = svg.clientWidth || 720;
+      const height = svg.clientHeight || 280;
+      const padL = 48, padR = 18, padT = 20, padB = 28;
+      const plotW = Math.max(100, width - padL - padR);
+      const plotH = Math.max(80, height - padT - padB);
+
+      const lineColor = state.theme.chartLine || state.theme.badge;
+      const fillColor = state.theme.chartFill || lineColor;
+      const style = state.chartStyle || 'smooth';
+
+      let html = `
+        <defs>
+          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${fillColor}" stop-opacity="0.92" />
+            <stop offset="65%" stop-color="${fillColor}" stop-opacity="0.35" />
+            <stop offset="100%" stop-color="${fillColor}" stop-opacity="0.03" />
+          </linearGradient>
+        </defs>
+      `;
+
+      if (style === 'bars') {
+        const tradePoints = points.slice(1);
+        const pnls = tradePoints.map(p => p.pnl);
+        const maxAbs = Math.max(10, ...pnls.map(n => Math.abs(n))) * 1.15;
+        const zeroY = padT + plotH / 2;
+        const getBarY = (val) => zeroY - (val / maxAbs) * (plotH / 2);
+        const stepW = plotW / Math.max(1, tradePoints.length);
+        const barW = Math.max(4, Math.min(22, stepW * 0.62));
+
+        for (let g = -2; g <= 2; g++) {
+          const val = (maxAbs * g) / 2;
+          const y = getBarY(val);
+          html += `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" />`;
+          html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#9ca3af" font-size="10" font-family="Chakra Petch">${val >= 0 ? '+' : ''}$${val.toFixed(0)}</text>`;
+        }
+        html += `<line x1="${padL}" y1="${zeroY}" x2="${width - padR}" y2="${zeroY}" stroke="rgba(255,255,255,0.28)" stroke-width="1" />`;
+
+        const coords = [];
+        tradePoints.forEach((p, i) => {
+          const cx = padL + (i + 0.5) * stepW;
+          const cy = getBarY(p.pnl);
+          const topY = Math.min(zeroY, cy);
+          const barH = Math.max(2, Math.abs(cy - zeroY));
+          const fill = p.pnl >= 0 ? lineColor : '#64748b';
+          coords.push({ x: cx, y: cy });
+
+          html += `
+            <rect x="${cx - barW / 2}" y="${topY}" width="${barW}" height="${barH}" rx="4" fill="${fill}" fill-opacity="0.88"
+              class="cursor-pointer transition-opacity hover:opacity-100"
+              onmouseenter="showTooltip(event, ${i + 1})"
+              ontouchstart="showTooltip(event, ${i + 1})"
+              onmouseleave="hideTooltip()" />
+          `;
+        });
+
+        svg.innerHTML = html;
+        window._chartPoints = points;
+        window._chartCoords = [{ x: padL, y: zeroY }, ...coords];
+        return;
+      }
+
+      const equities = points.map(p => p.equity);
+      const minVal = Math.min(...equities) * 0.96;
+      const maxVal = Math.max(...equities) * 1.03;
+      const span = Math.max(1, maxVal - minVal);
+
+      const getX = (i) => padL + (i / Math.max(1, points.length - 1)) * plotW;
+      const getY = (val) => padT + plotH - ((val - minVal) / span) * plotH;
+
+      for (let g = 0; g <= 4; g++) {
+        const val = minVal + (span * g) / 4;
+        const y = getY(val);
+        html += `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" />`;
+        html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#9ca3af" font-size="10" font-family="Chakra Petch">$${val.toFixed(0)}</text>`;
+      }
+
+      const coords = points.map((p, i) => ({ x: getX(i), y: getY(p.equity) }));
+      const linePath = style === 'smooth'
+        ? buildSmoothPath(coords)
+        : `M ${coords.map(c => `${c.x},${c.y}`).join(' L ')}`;
+      const areaPath = `${linePath} L ${getX(points.length - 1)},${padT + plotH} L ${getX(0)},${padT + plotH} Z`;
+
+      html += `<path d="${areaPath}" fill="url(#areaFill)" />`;
+      html += `<path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />`;
+
+      // Interactive invisible hit targets along the curve for mobile touch & hover
+      points.forEach((p, i) => {
+        const cx = coords[i].x;
+        const cy = coords[i].y;
+        html += `
+          <circle cx="${cx}" cy="${cy}" r="12" fill="transparent" class="cursor-pointer"
+            onmouseenter="showTooltip(event, ${i})"
+            ontouchstart="showTooltip(event, ${i})"
+            onmouseleave="hideTooltip()" />
+        `;
+      });
+
+      // Highlight start and end nodes cleanly like a wave graph
+      const first = coords[0];
+      const last = coords[coords.length - 1];
+      html += `<circle cx="${first.x}" cy="${first.y}" r="4.5" fill="${lineColor}" stroke="#090a0f" stroke-width="1.5" />`;
+      html += `<circle cx="${last.x}" cy="${last.y}" r="5.5" fill="${lineColor}" stroke="#ffffff" stroke-width="1.5" />`;
+
+      svg.innerHTML = html;
+      window._chartPoints = points;
+      window._chartCoords = coords;
+    }
+
+    function showTooltip(evt, index) {
+      const tip = document.getElementById('chartTooltip');
+      const p = window._chartPoints[index];
+      const pos = window._chartCoords[index];
+      if (!p || !pos) return;
+
+      const pnlStr = index === 0 ? 'ทุนตั้งต้น' : `${p.pnl >= 0 ? '+' : ''}$${p.pnl.toFixed(2)}`;
+      const pnlColor = index === 0 ? 'text-amber-300' : (p.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+      tip.innerHTML = `
+        <div class="font-bold text-white mb-0.5">${p.label}</div>
+        <div class="text-[11px] text-gray-400 mb-1">${p.time}</div>
+        <div class="flex justify-between gap-3">
+          <span class="text-gray-400">ผลไม้:</span>
+          <span class="font-tech font-bold ${pnlColor}">${pnlStr}</span>
+        </div>
+        <div class="flex justify-between gap-3">
+          <span class="text-gray-400">พอร์ตสะสม:</span>
+          <span class="font-tech font-bold text-white">$${p.equity.toFixed(2)}</span>
+        </div>
+      `;
+      tip.classList.remove('hidden');
+      const left = Math.min(Math.max(8, pos.x - 80), (document.getElementById('equitySvg').clientWidth || 320) - 175);
+      const top = Math.max(6, pos.y - 78);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      document.getElementById('chartTooltip').classList.add('hidden');
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tradeTableBody');
+      const filtered = getFilteredTrades();
+
+      let run = state.deposit;
+      const withRun = state.trades.map(t => {
+        run += Number(t.pnl);
+        return { ...t, running: run };
+      });
+      const visibleIds = new Set(filtered.map(t => t.id));
+      const rows = withRun.filter(t => visibleIds.has(t.id)).reverse();
+
+      tbody.innerHTML = rows.map(t => {
+        const isWin = t.pnl >= 0;
+        return `
+          <tr class="hover:bg-white/5 transition">
+            <td class="py-2.5 px-3 font-tech text-gray-400">${t.id}</td>
+            <td class="py-2.5 px-3 text-gray-300 whitespace-nowrap">${t.time}</td>
+            <td class="py-2.5 px-3 font-tech font-bold text-white">${t.symbol}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded text-[11px] font-medium ${t.side === 'Buy' ? 'bg-sky-500/20 text-sky-300' : 'bg-rose-500/20 text-rose-300'}">${t.side} ${t.lot}</span>
+            </td>
+            <td class="py-2.5 px-3 font-tech text-gray-300 whitespace-nowrap">${t.open} → ${t.close}</td>
+            <td class="py-2.5 px-3 text-right font-tech font-bold ${isWin ? 'text-emerald-400' : 'text-rose-400'}">
+              ${isWin ? '+' : ''}$${Number(t.pnl).toFixed(2)}
+            </td>
+            <td class="py-2.5 px-3 text-right font-tech text-white">$${t.running.toFixed(2)}</td>
+            <td class="py-2.5 px-2 text-center">
+              <button onclick="deleteTrade(${t.id})" class="text-gray-500 hover:text-rose-400 px-1.5 py-0.5 rounded" title="ลบไม้นี้">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function switchView(view) {
+      state.activeView = view;
+      const chartSec = document.getElementById('chartSection');
+      const tableSec = document.getElementById('tableSection');
+      const cBtn = document.getElementById('tabChartBtn');
+      const tBtn = document.getElementById('tabTableBtn');
+
+      if (view === 'chart') {
+        chartSec.classList.remove('hidden');
+        tableSec.classList.add('hidden');
+        cBtn.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white/15 text-white transition';
+        tBtn.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-gray-400 hover:text-white transition';
+        renderChart();
+      } else {
+        chartSec.classList.add('hidden');
+        tableSec.classList.remove('hidden');
+        tBtn.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-white/15 text-white transition';
+        cBtn.className = 'px-4 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-gray-400 hover:text-white transition';
+        renderTable();
+      }
+    }
+
+    function toggleDrawer(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function openAddTradeModal() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById('newTime').value = stamp;
+      toggleDrawer('addTradeModal');
+    }
+
+    function submitNewTrade(e) {
+      e.preventDefault();
+      const nextId = state.trades.length > 0 ? Math.max(...state.trades.map(t => t.id)) + 1 : 1;
+      const pnlVal = parseFloat(document.getElementById('newPnl').value);
+      const feeVal = parseFloat(document.getElementById('newFee').value) || 0;
+
+      state.trades.push({
+        id: nextId,
+        time: document.getElementById('newTime').value.trim(),
+        symbol: document.getElementById('newSymbol').value.trim().toUpperCase(),
+        side: document.getElementById('newSide').value,
+        lot: parseFloat(document.getElementById('newLot').value) || 0.03,
+        open: parseFloat(document.getElementById('newOpen').value),
+        close: parseFloat(document.getElementById('newClose').value),
+        pnl: pnlVal
+      });
+
+      if (feeVal !== 0) {
+        state.commission = Number((state.commission - Math.abs(feeVal)).toFixed(2));
+      }
+
+      saveState();
+      renderAll();
+      toggleDrawer('addTradeModal');
+      e.target.reset();
+    }
+
+    function deleteTrade(id) {
+      if (!confirm(`ต้องการลบไม้ที่ #${id} ออกจากบันทึกใช่ไหม?`)) return;
+      state.trades = state.trades.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    // MT5 History Parser (HTML / CSV / Copied Mobile Text)
+    function handleMt5FileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        let content = e.target.result || '';
+        if (file.name.toLowerCase().endsWith('.html') || file.name.toLowerCase().endsWith('.htm')) {
+          const doc = new DOMParser().parseFromString(content, 'text/html');
+          const rows = Array.from(doc.querySelectorAll('tr'));
+          if (rows.length > 0) {
+            content = rows.map(tr => Array.from(tr.querySelectorAll('th,td')).map(td => td.textContent.trim()).join('\t')).join('\n');
+          } else {
+            content = doc.body ? doc.body.innerText : content;
+          }
+        }
+        document.getElementById('mt5RawText').value = content;
+        document.getElementById('mt5PreviewStatus').textContent = `โหลดไฟล์ "${file.name}" แล้ว พร้อมกดนำเข้าข้อมูล MT5`;
+      };
+      reader.readAsText(file);
+    }
+
+    function parseMt5Trades(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      const timeRegex = /(\d{4}[.\-/]\d{2}[.\-/]\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?)/;
+      const sideRegex = /\b(buy|sell)\b/i;
+      const symbolRegex = /\b([A-Z]{3,6}(?:USD|JPY|EUR|GBP|CHF|CAD|AUD|NZD)?(?:\.[a-zA-Z0-9]+)?)\b/;
+
+      lines.forEach(line => {
+        const cleanLine = line.replace(/,/g, ' ').replace(/\t+/g, ' ');
+        const timeMatch = cleanLine.match(timeRegex);
+        const sideMatch = cleanLine.match(sideRegex);
+        const symMatch = cleanLine.match(symbolRegex);
+        if (!timeMatch || !sideMatch || !symMatch) return;
+
+        const sym = symMatch[1].toUpperCase();
+        if (['BUY', 'SELL', 'BALANCE', 'CREDIT', 'DEPOSIT'].includes(sym)) return;
+
+        const afterSide = cleanLine.slice(sideMatch.index + sideMatch[0].length);
+        const nums = afterSide.match(/[+-]?\d+(?:\.\d+)?/g);
+        if (!nums || nums.length < 2) return;
+
+        const lot = Math.abs(parseFloat(nums[0])) || 0.01;
+        const pnl = parseFloat(nums[nums.length - 1]);
+        if (Number.isNaN(pnl)) return;
+
+        const openPrice = nums.length >= 3 ? parseFloat(nums[1]) : 0;
+        const closePrice = nums.length >= 4 ? parseFloat(nums[2]) : openPrice;
+
+        parsed.push({
+          time: timeMatch[1].replace(/-/g, '.'),
+          symbol: sym,
+          side: sideMatch[1].toLowerCase() === 'buy' ? 'Buy' : 'Sell',
+          lot,
+          open: Number.isNaN(openPrice) ? 0 : openPrice,
+          close: Number.isNaN(closePrice) ? 0 : closePrice,
+          pnl: Number(pnl.toFixed(2))
+        });
+      });
+
+      return parsed;
+    }
+
+    function processMt5Import() {
+      const rawText = document.getElementById('mt5RawText').value || '';
+      const statusEl = document.getElementById('mt5PreviewStatus');
+      const items = parseMt5Trades(rawText);
+
+      if (!items.length) {
+        statusEl.textContent = 'ยังไม่พบรายการออเดอร์ที่อ่านได้ ลองวางบรรทัดที่มี วัน-เวลา คู่เงิน Buy/Sell และตัวเลขกำไร/ขาดทุน';
+        return;
+      }
+
+      const replaceMode = document.getElementById('mt5ReplaceMode').checked;
+      let baseTrades = replaceMode ? [] : [...state.trades];
+      let nextId = baseTrades.length > 0 ? Math.max(...baseTrades.map(t => t.id)) + 1 : 1;
+
+      const added = items.map(it => ({ id: nextId++, ...it }));
+      state.trades = [...baseTrades, ...added];
+
+      saveState();
+      renderAll();
+      statusEl.textContent = `นำเข้าสำเร็จ ${added.length} ไม้เรียบร้อย!`;
+      setTimeout(() => {
+        statusEl.textContent = '';
+        toggleDrawer('mt5ImportModal');
+      }, 700);
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `zuperkit_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && Array.isArray(imported.trades)) {
+            state = { ...state, ...imported, theme: { ...DEFAULT_THEME, ...(imported.theme || {}) } };
+            saveState();
+            applyTheme();
+            renderAll();
+            alert('กู้คืนข้อมูลและธีม zuperkit สำเร็จเรียบร้อย!');
+          } else {
+            alert('รูปแบบไฟล์ JSON ไม่ถูกต้อง');
+          }
+        } catch (err) {
+          alert('ไม่สามารถอ่านไฟล์ JSON ได้');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderAll() {
+      syncChartStyleButtons();
+      renderStats();
+      renderChart();
+      renderTable();
+    }
+
+    loadState();
+    applyTheme();
+    renderAll();
+    window.addEventListener('resize', renderChart);
+  </script>
+</body>
+</html>
