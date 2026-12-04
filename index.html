@@ -85,27 +85,17 @@
         <button onclick="openAddTradeModal()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 active:scale-95 transition">
           + บันทึกไม้
         </button>
-        <button onclick="toggleDrawer('mt5ImportModal')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 active:scale-95 transition">
-          📥 นำเข้า MT5
-        </button>
+      
         <button onclick="toggleDrawer('customizerDrawer')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 text-white border border-white/15 hover:bg-white/20 active:scale-95 transition">
           🎨 ปรับแต่งสี/พื้นหลัง
         </button>
-        <button onclick="exportBackupJSON()" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition" title="ดาวน์โหลดไฟล์สำรองข้อมูลและธีม">
-          สำรอง JSON
-        </button>
-        <label class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 active:scale-95 transition cursor-pointer" title="นำเข้าไฟล์สำรองข้อมูลและธีม">
-          กู้คืน JSON
-          <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
-        </label>
-      </div>
-    </header>
-
-    <!-- HERO: PNL FLEX CARD -->
+        <button id="bgmToggleBtn" onclick="toggleBgm()" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10">🎵 เล่นเพลง</button>
+        
+          
     <section id="flexCard" class="card-shell relative rounded-3xl overflow-hidden mb-5 transition-all duration-300">
       <!-- Large Kanji Watermark -->
       <div id="kanjiDisplay" class="font-kanji font-black select-none pointer-events-none absolute right-6 sm:right-12 top-1/2 -translate-y-1/2 text-[130px] sm:text-[190px] leading-none opacity-20 transition-colors duration-300" style="color: var(--kanji-color); text-shadow: 0 0 40px var(--kanji-color);">
-        神
+        K
       </div>
 
       <!-- Card Foreground Content -->
@@ -1199,6 +1189,38 @@
     applyTheme();
     renderAll();
     window.addEventListener('resize', renderChart);
-  </script>
+  </script><script>
+  const bgmAudio = document.getElementById('bgmAudio') || (() => {
+    const el = document.createElement('audio');
+    el.id = 'bgmAudio';
+    el.src = './bgm.mp3.mp3';
+    el.loop = true;
+    document.body.appendChild(el);
+    return el;
+  })();
+
+  function updateBgmButton() {
+    const btn = document.getElementById('bgmToggleBtn');
+    if (!btn) return;
+    btn.textContent = bgmAudio.paused ? '🎵 เล่นเพลง' : '⏸ หยุดเพลง';
+  }
+
+  function toggleBgm() {
+    if (!bgmAudio.getAttribute('src')) {
+      bgmAudio.src = './bgm.mp3.mp3';
+    }
+    if (bgmAudio.paused) {
+      bgmAudio.play().then(updateBgmButton).catch(() => {
+        alert('ไม่สามารถเล่น ./bgm.mp3.mp3 ได้ กรุณาตรวจสอบไฟล์ในโฟลเดอร์หลัก');
+      });
+    } else {
+      bgmAudio.pause();
+      updateBgmButton();
+    }
+  }
+
+  bgmAudio.addEventListener('play', updateBgmButton);
+  bgmAudio.addEventListener('pause', updateBgmButton);
+</script>
 </body>
 </html>
