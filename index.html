@@ -38,7 +38,25 @@
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
     ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
-
+/* ปรับการ์ดข้อมูลให้เต็มความกว้างทั้ง 2 ฝั่ง และเพิ่มความคมชัดของตัวหนังสือ */
+#flexCard,
+.card-shell {
+  width: 100% !important;
+  max-width: 100% !important;
+  background: rgba(17, 19, 26, 0.78) !important;
+  backdrop-filter: blur(8px);
+}
+#flexCard > div {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+#flexCard .text-gray-400,
+#flexCard .text-gray-500,
+#flexCard .text-slate-400,
+#flexCard p,
+#flexCard span {
+  color: #f3f4f6 !important;
+}
     /* Glow & Card Effects */
     .card-shell {
       background: transparent;
