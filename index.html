@@ -1239,6 +1239,272 @@ backdrop-filter: none;
 
   bgmAudio.addEventListener('play', updateBgmButton);
   bgmAudio.addEventListener('pause', updateBgmButton);
+</script><!-- Zuperkit Settings, EN Switch & One-Time Auto BGM -->
+<style id="zuperkit-extra-style">
+  #zkSettingsModal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+  }
+  #zkSettingsModal.open {
+    display: flex;
+  }
+  #zkSettingsBox {
+    width: 100%;
+    max-width: 420px;
+    background: #11131a;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 18px;
+    padding: 18px;
+    color: #f3f4f6;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  #zkSettingsHost {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .zk-hidden-orig {
+    display: none !important;
+  }
+</style>
+
+<div id="zkSettingsModal" onclick="if(event.target===this) toggleZkSettings(false)">
+  <div id="zkSettingsBox">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <strong id="zkSettingsTitle" style="font-size:15px;">⚙️ ตั้งค่า</strong>
+      <button type="button" onclick="toggleZkSettings(false)" style="padding:4px 10px;border-radius:10px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;cursor:pointer;">✕</button>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <div id="zkLangLabel" style="font-size:12px;opacity:0.85;margin-bottom:6px;">ภาษา / Language</div>
+      <div style="display:flex;gap:8px;">
+        <button id="zkBtnTh" type="button" onclick="setZkLang('th')" style="flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.14);color:#fff;font-size:12px;cursor:pointer;">🇹🇭 ไทย</button>
+        <button id="zkBtnEn" type="button" onclick="setZkLang('en')" style="flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.05);color:#fff;font-size:12px;cursor:pointer;">🇺🇸 English</button>
+      </div>
+    </div>
+
+    <div>
+      <div id="zkToolsLabel" style="font-size:12px;opacity:0.85;">เครื่องมือและการแสดงผล</div>
+      <div id="zkSettingsHost"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const LANG_KEY = 'zuperkit_lang_v1';
+  const AUTO_PLAY_KEY = 'zuperkit_auto_bgm_played_session';
+  let autoPlayAttempted = sessionStorage.getItem(AUTO_PLAY_KEY) === '1';
+
+  function toggleZkSettings(forceState) {
+    const modal = document.getElementById('zkSettingsModal');
+    if (!modal) return;
+    const willOpen = typeof forceState === 'boolean' ? forceState : !modal.classList.contains('open');
+    modal.classList.toggle('open', willOpen);
+  }
+  window.toggleZkSettings = toggleZkSettings;
+
+  function moveTargetControlsToSettings() {
+    const host = document.getElementById('zkSettingsHost');
+    if (!host) return;
+
+    const allEls = Array.from(document.querySelectorAll('button, label, div'));
+    const targets = allEls.filter((el) => {
+      if (el.closest('#zkSettingsModal')) return false;
+      if (el.id === 'zkSettingsBtn') return false;
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const isShortControl = el.children.length <= 2 && txt.length > 0 && txt.length <= 35;
+      if (!isShortControl) return false;
+      return (
+        txt.includes('ปรับแต่งสี/พื้นหลัง') ||
+        txt.includes('เล่นเพลง') ||
+        txt.includes('หยุดเพลง') ||
+        txt === 'สีเส้น' ||
+        txt === 'สีฟิลล์' ||
+        txt.startsWith('สีเส้น') ||
+        txt.startsWith('สีฟิลล์')
+      );
+    });
+
+    targets.forEach((orig) => {
+      if (orig.dataset.zkMoved === '1') return;
+      orig.dataset.zkMoved = '1';
+
+      // ถ้าเป็นปุ่ม/กล่องสีที่ไม่มี onclick ให้จำลองคลิก input[type="color"] หรือปุ่มข้างใน
+      const clone = orig.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const colorInput = orig.querySelector('input[type="color"]');
+        if (colorInput) {
+          colorInput.click();
+          return;
+        }
+        orig.click();
+        // ซิงก์ข้อความปุ่มเพลงกลับเข้ามา
+        setTimeout(() => {
+          const origTxt = (orig.textContent || '').trim();
+          if (origTxt) clone.textContent = origTxt;
+        }, 50);
+      });
+
+      host.appendChild(clone);
+      orig.classList.add('zk-hidden-orig');
+    });
+  }
+
+  function ensureSettingsButton() {
+    if (document.getElementById('zkSettingsBtn')) return;
+    const addBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('บันทึกไม้')
+    );
+    const btn = document.createElement('button');
+    btn.id = 'zkSettingsBtn';
+    btn.type = 'button';
+    btn.className = addBtn ? addBtn.className : 'px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/10 border border-white/15';
+    btn.style.background = addBtn ? 'rgba(255,255,255,0.08)' : '';
+    btn.textContent = '⚙️ ตั้งค่า';
+    btn.onclick = () => toggleZkSettings(true);
+
+    if (addBtn && addBtn.parentElement) {
+      addBtn.parentElement.appendChild(btn);
+    } else {
+      document.body.prepend(btn);
+    }
+  }
+
+  const dict = {
+    en: {
+      '⚙️ ตั้งค่า': '⚙️ Settings',
+      'ภาษา / Language': 'Language',
+      'เครื่องมือและการแสดงผล': 'Tools & Appearance',
+      '+ บันทึกไม้': '+ Add Trade',
+      'บันทึกไม้': '+ Add Trade',
+      'ปรับแต่งสี/พื้นหลัง': '🎨 Theme / BG',
+      '🎵 เล่นเพลง': '🎵 Play Music',
+      'เล่นเพลง': '🎵 Play Music',
+      '⏸ หยุดเพลง': '⏸ Pause Music',
+      'หยุดเพลง': '⏸ Pause Music',
+      'สีเส้น': 'Line Color',
+      'สีฟิลล์': 'Fill Color',
+      'กราฟเติบโตพอร์ต': 'Equity Curve',
+      'กราฟ เติบโต พอร์ต': 'Equity Curve',
+      'ประวัติเทรด': 'Trade History',
+      'ประวัติ เทรด': 'Trade History',
+      'ทั้งหมด': 'All',
+      'กำไรสุทธิ (NET PROFIT)': 'Net Profit',
+      'สลับตัวเลข ⇄': 'Switch ⇄',
+      'เงินฝากเริ่มต้น': 'Initial Deposit',
+      'Balance ล่าสุด': 'Latest Balance',
+      'ค่าธรรมเนียม / Swap': 'Fee / Swap',
+      'เส้นทางการเติบโตของพอร์ต (Equity Curve)': 'Equity Curve',
+      'เส้นโค้งมน': 'Smooth Line',
+      'เส้นตรง': 'Straight Line',
+      'แท่งกำไร/ขาดทุน': 'PnL Bars'
+    },
+    th: {
+      '⚙️ Settings': '⚙️ ตั้งค่า',
+      'Language': 'ภาษา / Language',
+      'Tools & Appearance': 'เครื่องมือและการแสดงผล',
+      '+ Add Trade': '+ บันทึกไม้'
+    }
+  };
+
+  function applyLanguage(lang) {
+    localStorage.setItem(LANG_KEY, lang);
+    const btnTh = document.getElementById('zkBtnTh');
+    const btnEn = document.getElementById('zkBtnEn');
+    if (btnTh && btnEn) {
+      btnTh.style.background = lang === 'th' ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.05)';
+      btnEn.style.background = lang === 'en' ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.05)';
+    }
+
+    const map = dict[lang];
+    if (!map) return;
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement && ['SCRIPT', 'STYLE'].includes(node.parentElement.tagName)) continue;
+      const raw = node.nodeValue || '';
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (map[trimmed]) {
+        node.nodeValue = raw.replace(trimmed, map[trimmed]);
+      }
+    }
+  }
+  window.setZkLang = function (lang) {
+    applyLanguage(lang);
+  };
+
+  function setupOneTimeAutoBgm() {
+    const audio = document.getElementById('bgmAudio');
+    if (!audio) return;
+    audio.loop = false; // เล่นครั้งเดียว ไม่วนซ้ำ
+
+    const markPlayedOnce = () => {
+      autoPlayAttempted = true;
+      sessionStorage.setItem(AUTO_PLAY_KEY, '1');
+      audio.loop = false;
+    };
+
+    audio.addEventListener('play', markPlayedOnce, { once: true });
+
+    const tryAutoPlayOnce = () => {
+      if (autoPlayAttempted) return;
+      autoPlayAttempted = true;
+      sessionStorage.setItem(AUTO_PLAY_KEY, '1');
+      audio.src = audio.getAttribute('src') || './bgm.mp3.mp3';
+      audio.loop = false;
+      audio.play().catch(() => {
+        // หากเบราว์เซอร์บล็อกเสียงอัตโนมัติ ให้เล่นทันทีที่แตะหน้าจอครั้งแรกของเซสชัน (ครั้งเดียว)
+        const unlockOnce = () => {
+          audio.loop = false;
+          audio.play().catch(() => {});
+          ['pointerdown', 'touchstart', 'click'].forEach((ev) =>
+            document.removeEventListener(ev, unlockOnce)
+          );
+        };
+        ['pointerdown', 'touchstart', 'click'].forEach((ev) =>
+          document.addEventListener(ev, unlockOnce, { once: true, passive: true })
+        );
+      });
+    };
+
+    if (document.readyState === 'complete') {
+      setTimeout(tryAutoPlayOnce, 250);
+    } else {
+      window.addEventListener('load', () => setTimeout(tryAutoPlayOnce, 250), { once: true });
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    ensureSettingsButton();
+    moveTargetControlsToSettings();
+    setupOneTimeAutoBgm();
+    const savedLang = localStorage.getItem(LANG_KEY) || 'th';
+    if (savedLang === 'en') applyLanguage('en');
+  });
+
+  // รันซ้ำอีกรอบหลัง renderAll() เผื่อปุ่มกราฟหรือการ์ดถูกสร้างทีหลัง
+  setTimeout(() => {
+    ensureSettingsButton();
+    moveTargetControlsToSettings();
+    setupOneTimeAutoBgm();
+    const savedLang = localStorage.getItem(LANG_KEY) || 'th';
+    if (savedLang === 'en') applyLanguage('en');
+  }, 800);
+})();
 </script>
 </body>
 </html>
