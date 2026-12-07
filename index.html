@@ -1507,9 +1507,11 @@ backdrop-filter: none;
 })();
 
 </script>
+   
+</script>
       <script id="zk-full-en-patch">
 (function () {
-  const EN_REPLACEMENTS = [
+  const EN_PAIRS = [
     ['สลับตัวเลข ⇄', 'Switch Numbers ⇄'],
     ['สลับตัวเลข', 'Switch Numbers'],
     ['กราฟ เติบโต พอร์ต', 'Equity Curve'],
@@ -1523,9 +1525,29 @@ backdrop-filter: none;
     ['พอร์ตสะสม:', 'Equity:']
   ];
 
-  function translateNodeText(str) {
-    let out = str;
-    for (const [th, en] of EN_REPLACEMENTS) {
+  function isEnglishModeActive() {
+    const bodyText = (document.body && document.body.innerText) || '';
+    if (
+      bodyText.includes('NET PROFIT') ||
+      bodyText.includes('Initial Deposit') ||
+      bodyText.includes('Latest Balance') ||
+      bodyText.includes('Win Rate') ||
+      bodyText.includes('Fee / Swap')
+    ) {
+      return true;
+    }
+    const saved = (
+      localStorage.getItem('zuperkit_lang_pref') ||
+      localStorage.getItem('zk_lang') ||
+      localStorage.getItem('lang') ||
+      ''
+    ).toLowerCase();
+    return saved === 'en';
+  }
+
+  function translateText(text) {
+    let out = text;
+    for (const [th, en] of EN_PAIRS) {
       if (out.includes(th)) {
         out = out.split(th).join(en);
       }
@@ -1542,29 +1564,31 @@ backdrop-filter: none;
     return out;
   }
 
-  function runEnPatch() {
-    const lang = localStorage.getItem('zuperkit_lang_pref') || localStorage.getItem('zk_lang') || '';
-    if (lang !== 'en') return;
-
+  function applyEnNow() {
+    if (!isEnglishModeActive()) return;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
       const parent = node.parentElement;
       if (!parent || ['SCRIPT', 'STYLE'].includes(parent.tagName)) continue;
-      const current = node.nodeValue || '';
-      if (!current.trim()) continue;
-      const updated = translateNodeText(current);
-      if (updated !== current) {
-        node.nodeValue = updated;
+      const val = node.nodeValue || '';
+      if (!val.trim()) continue;
+      const next = translateText(val);
+      if (next !== val) {
+        node.nodeValue = next;
       }
     }
   }
 
   document.addEventListener('click', () => {
-    setTimeout(runEnPatch, 80);
+    setTimeout(applyEnNow, 50);
+    setTimeout(applyEnNow, 250);
   });
-  setTimeout(runEnPatch, 400);
-  setTimeout(runEnPatch, 1200);
+  window.addEventListener('load', () => {
+    setTimeout(applyEnNow, 200);
+    setTimeout(applyEnNow, 900);
+  });
+  setTimeout(applyEnNow, 500);
 })();
 </script>
 </body>
