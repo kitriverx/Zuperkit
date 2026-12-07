@@ -1512,6 +1512,10 @@ backdrop-filter: none;
       <script id="zk-full-en-patch">
 (function () {
   const EN_PAIRS = [
+    ['กำไรสุทธิ (NET PROFIT)', 'NET PROFIT'],
+    ['กำไรสุทธิ', 'Net Profit'],
+    ['เงินฝากเริ่มต้น', 'Initial Deposit'],
+    ['ทุนตั้งต้น', 'Initial Capital'],
     ['สลับตัวเลข ⇄', 'Switch Numbers ⇄'],
     ['สลับตัวเลข', 'Switch Numbers'],
     ['กราฟ เติบโต พอร์ต', 'Equity Curve'],
@@ -1528,11 +1532,11 @@ backdrop-filter: none;
   function isEnglishModeActive() {
     const bodyText = (document.body && document.body.innerText) || '';
     if (
-      bodyText.includes('NET PROFIT') ||
       bodyText.includes('Initial Deposit') ||
       bodyText.includes('Latest Balance') ||
       bodyText.includes('Win Rate') ||
-      bodyText.includes('Fee / Swap')
+      bodyText.includes('Fee / Swap') ||
+      bodyText.includes('Switch Numbers')
     ) {
       return true;
     }
@@ -1581,14 +1585,18 @@ backdrop-filter: none;
   }
 
   document.addEventListener('click', () => {
-    setTimeout(applyEnNow, 50);
-    setTimeout(applyEnNow, 250);
+    setTimeout(applyEnNow, 40);
+    setTimeout(applyEnNow, 200);
   });
+  document.addEventListener('pointermove', () => {
+    setTimeout(applyEnNow, 30);
+  }, { passive: true });
+  setInterval(applyEnNow, 400);
   window.addEventListener('load', () => {
     setTimeout(applyEnNow, 200);
-    setTimeout(applyEnNow, 900);
+    setTimeout(applyEnNow, 800);
   });
-  setTimeout(applyEnNow, 500);
+  setTimeout(applyEnNow, 400);
 })();
 </script>
 </body>
