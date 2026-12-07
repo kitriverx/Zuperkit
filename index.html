@@ -1507,5 +1507,65 @@ backdrop-filter: none;
 })();
 
 </script>
+      <script id="zk-full-en-patch">
+(function () {
+  const EN_REPLACEMENTS = [
+    ['สลับตัวเลข ⇄', 'Switch Numbers ⇄'],
+    ['สลับตัวเลข', 'Switch Numbers'],
+    ['กราฟ เติบโต พอร์ต', 'Equity Curve'],
+    ['กราฟเติบโตพอร์ต', 'Equity Curve'],
+    ['ประวัติ เทรด', 'Trade History'],
+    ['ประวัติเทรด', 'Trade History'],
+    ['เส้นโค้งมน', 'Smooth Line'],
+    ['เส้นตรง', 'Straight Line'],
+    ['แท่งกำไร/ขาดทุน', 'PnL Bars'],
+    ['ผลไม้:', 'Trade P&L:'],
+    ['พอร์ตสะสม:', 'Equity:']
+  ];
+
+  function translateNodeText(str) {
+    let out = str;
+    for (const [th, en] of EN_REPLACEMENTS) {
+      if (out.includes(th)) {
+        out = out.split(th).join(en);
+      }
+    }
+    out = out.replace(
+      /แสดงยอดสะสมรายไม้จากทุนเริ่มต้น\s*(\$[\d,.]+)\s*\(แตะหรือชี้ที่กราฟเพื่อดูรายละเอียด\)/g,
+      'Cumulative P&L from initial capital $1 (Tap or hover chart for details)'
+    );
+    out = out.replace(
+      /รวม\s*(\d+)\s*ไม้\s*•\s*Win\s*(\d+)\s*\/\s*Loss\s*(\d+)\s*\(([^)]+)\)/g,
+      'Total $1 trades • Win $2 / Loss $3 ($4)'
+    );
+    out = out.replace(/ประวัติ\s*เทรด\s*\((\d+)\)/g, 'Trade History ($1)');
+    return out;
+  }
+
+  function runEnPatch() {
+    const lang = localStorage.getItem('zuperkit_lang_pref') || localStorage.getItem('zk_lang') || '';
+    if (lang !== 'en') return;
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || ['SCRIPT', 'STYLE'].includes(parent.tagName)) continue;
+      const current = node.nodeValue || '';
+      if (!current.trim()) continue;
+      const updated = translateNodeText(current);
+      if (updated !== current) {
+        node.nodeValue = updated;
+      }
+    }
+  }
+
+  document.addEventListener('click', () => {
+    setTimeout(runEnPatch, 80);
+  });
+  setTimeout(runEnPatch, 400);
+  setTimeout(runEnPatch, 1200);
+})();
+</script>
 </body>
 </html>
