@@ -1782,6 +1782,7 @@ backdrop-filter: none;
   }
 
   function findRowContainer(target) {
+    if (!target || typeof target.closest !== 'function') return null;
     const tr = target.closest('table tbody tr, tr');
     if (tr && !tr.closest('thead')) return tr;
 
@@ -1801,11 +1802,20 @@ backdrop-filter: none;
 
   function findTradeIndexFromRow(rowEl, list) {
     if (!list.length) return -1;
+    const cells = Array.from(rowEl.querySelectorAll('td, th')).map((c) => (c.textContent || '').trim());
     const fullText = (rowEl.textContent || '').replace(/\s+/g, ' ').trim();
-    const dateMatch = fullText.match(/(\d{4}[.\-/]\d{2}[.\-/]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
-    const rowTimeText = dateMatch ? dateMatch[1] : '';
+
+    // 0. ถ้าคอลัมน์แรกเป็นเลขลำดับ # (เช่น 66, 65, 64...)
+    if (cells.length > 0 && /^\d+$/.test(cells[0])) {
+      const rowNum = parseInt(cells[0], 10);
+      if (rowNum >= 1 && rowNum <= list.length) {
+        return rowNum - 1;
+      }
+    }
 
     // 1. จับคู่จากวัน-เวลาปิดออเดอร์
+    const dateMatch = fullText.match(/(\d{4}[.\-/]\d{2}[.\-/]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
+    const rowTimeText = dateMatch ? dateMatch[1] : '';
     if (rowTimeText) {
       const exactIdx = list.findIndex((item) => {
         const t = String(item.closeTime || item.time || item.date || item.closedAt || item.timestamp || '').trim();
@@ -1814,7 +1824,7 @@ backdrop-filter: none;
       if (exactIdx !== -1) return exactIdx;
     }
 
-    // 2. จับคู่จากตัวเลขกำไร/ขาดทุนในแถวร่วมกับคู่เงิน
+    // 2. จับคู่จากตัวเลขกำไร/ขาดทุนและสินทรัพย์
     const pnlMatch = fullText.match(/([+-]?\$?\s*\d+\.\d{2})/);
     const symMatch = fullText.match(/\b(XAUUSD|BTCUSD|[A-Z]{6,8})\b/i);
     if (pnlMatch) {
@@ -1832,7 +1842,7 @@ backdrop-filter: none;
       }
     }
 
-    // 3. สำรอง: ใช้ลำดับแถวในตาราง (กรณีตารางเรียงจากใหม่ไปเก่าหรือเก่าไปใหม่)
+    // 3. สำรอง: ใช้ลำดับแถวในตาราง
     const allRows = Array.from(document.querySelectorAll('table tbody tr'));
     const posInTable = allRows.indexOf(rowEl);
     if (posInTable !== -1 && posInTable < list.length) {
@@ -1847,18 +1857,35 @@ backdrop-filter: none;
     if (!key || idx < 0 || idx >= list.length) return;
 
     const item = list[idx];
-    document.getElementById('zkEditTargetIndex').value = String(idx);
-    document.getElementById('zkEditSymbol').value = item.symbol || item.pair || item.asset || '';
+    const indexInput = document.getElementById('zkEditTargetIndex');
+    if (indexInput) indexInput.value = String(idx);
 
-    const rawSide = String(item.side || item.type || item.direction || 'Buy').toLowerCase();
-    document.getElementById('zkEditSide').value = rawSide.includes('sell') ? 'Sell' : 'Buy';
+    const symbolInput = document.getElementById('zkEditSymbol');
+    if (symbolInput) symbolInput.value = item.symbol || item.pair || item.asset || '';
 
-    document.getElementById('zkEditLot').value = item.lot ?? item.volume ?? item.size ?? '';
-    document.getElementById('zkEditEntry').value = item.entry ?? item.openPrice ?? item.entryPrice ?? '';
-    document.getElementById('zkEditExit').value = item.exit ?? item.closePrice ?? item.exitPrice ?? '';
-    document.getElementById('zkEditPnl').value = item.pnl ?? item.profit ?? item.amount ?? 0;
-    document.getElementById('zkEditFee').value = item.fee ?? item.swap ?? item.commission ?? 0;
-    document.getElementById('zkEditTime').value = item.closeTime || item.time || item.date || item.closedAt || '';
+    const sideInput = document.getElementById('zkEditSide');
+    if (sideInput) {
+      const rawSide = String(item.side || item.type || item.direction || 'Buy').toLowerCase();
+      sideInput.value = rawSide.includes('sell') ? 'Sell' : 'Buy';
+    }
+
+    const lotInput = document.getElementById('zkEditLot');
+    if (lotInput) lotInput.value = item.lot ?? item.volume ?? item.size ?? '';
+
+    const entryInput = document.getElementById('zkEditEntry');
+    if (entryInput) entryInput.value = item.entry ?? item.openPrice ?? item.entryPrice ?? '';
+
+    const exitInput = document.getElementById('zkEditExit');
+    if (exitInput) exitInput.value = item.exit ?? item.closePrice ?? item.exitPrice ?? '';
+
+    const pnlInput = document.getElementById('zkEditPnl');
+    if (pnlInput) pnlInput.value = item.pnl ?? item.profit ?? item.amount ?? 0;
+
+    const feeInput = document.getElementById('zkEditFee');
+    if (feeInput) feeInput.value = item.fee ?? item.swap ?? item.commission ?? 0;
+
+    const timeInput = document.getElementById('zkEditTime');
+    if (timeInput) timeInput.value = item.closeTime || item.time || item.date || item.closedAt || '';
 
     const modal = document.getElementById('zkEditOrderModal');
     if (modal) modal.classList.add('is-open');
@@ -1870,7 +1897,8 @@ backdrop-filter: none;
   }
 
   function saveEditedTrade() {
-    const idx = parseInt(document.getElementById('zkEditTargetIndex').value, 10);
+    const indexInput = document.getElementById('zkEditTargetIndex');
+    const idx = indexInput ? parseInt(indexInput.value, 10) : NaN;
     const { key, list } = loadTradesList();
     if (!key || isNaN(idx) || idx < 0 || idx >= list.length) {
       closeEditModal();
@@ -1880,14 +1908,14 @@ backdrop-filter: none;
     const orig = list[idx];
     const updated = Object.assign({}, orig);
 
-    const newSymbol = (document.getElementById('zkEditSymbol').value || '').trim().toUpperCase();
-    const newSide = document.getElementById('zkEditSide').value || 'Buy';
-    const newLot = parseFloat(document.getElementById('zkEditLot').value);
-    const newEntry = parseFloat(document.getElementById('zkEditEntry').value);
-    const newExit = parseFloat(document.getElementById('zkEditExit').value);
-    const newPnl = parseFloat(document.getElementById('zkEditPnl').value);
-    const newFee = parseFloat(document.getElementById('zkEditFee').value);
-    const newTime = (document.getElementById('zkEditTime').value || '').trim();
+    const newSymbol = ((document.getElementById('zkEditSymbol') || {}).value || '').trim().toUpperCase();
+    const newSide = ((document.getElementById('zkEditSide') || {}).value) || 'Buy';
+    const newLot = parseFloat(((document.getElementById('zkEditLot') || {}).value));
+    const newEntry = parseFloat(((document.getElementById('zkEditEntry') || {}).value));
+    const newExit = parseFloat(((document.getElementById('zkEditExit') || {}).value));
+    const newPnl = parseFloat(((document.getElementById('zkEditPnl') || {}).value));
+    const newFee = parseFloat(((document.getElementById('zkEditFee') || {}).value));
+    const newTime = (((document.getElementById('zkEditTime') || {}).value) || '').trim();
 
     if ('symbol' in updated || !('pair' in updated)) updated.symbol = newSymbol;
     if ('pair' in updated) updated.pair = newSymbol;
