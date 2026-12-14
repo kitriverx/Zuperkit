@@ -1599,5 +1599,375 @@ backdrop-filter: none;
   setTimeout(applyEnNow, 400);
 })();
 </script>
+      <!-- Zuperkit Order Editor Modal & Row Edit Button -->
+<style id="zk-edit-order-style">
+  .zk-edit-row-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(59, 130, 246, 0.22);
+    color: #93c5fd;
+    font-size: 12px;
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  .zk-edit-row-btn:hover {
+    background: rgba(59, 130, 246, 0.4);
+    color: #ffffff;
+  }
+  #zkEditOrderModal {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(6px);
+  }
+  #zkEditOrderModal.is-open {
+    display: flex;
+  }
+  #zkEditOrderCard {
+    width: 100%;
+    max-width: 430px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #131722;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 20px;
+    padding: 18px;
+    color: #f9fafb;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  }
+  .zk-edit-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .zk-edit-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .zk-edit-label {
+    display: block;
+    font-size: 11px;
+    color: #9ca3af;
+    margin-bottom: 4px;
+  }
+  .zk-edit-input, .zk-edit-select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: 13px;
+    box-sizing: border-box;
+  }
+  .zk-edit-save-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 11px;
+    border-radius: 12px;
+    border: none;
+    background: #10b981;
+    color: #052e1f;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+
+<div id="zkEditOrderModal" role="dialog" aria-modal="true">
+  <div id="zkEditOrderCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div id="zkEditModalTitle" style="font-size:15px;font-weight:700;">✎ แก้ไขออเดอร์ที่บันทึกไว้</div>
+      <button id="zkCloseEditModalBtn" type="button" style="padding:4px 10px;border-radius:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;cursor:pointer;">✕</button>
+    </div>
+
+    <input type="hidden" id="zkEditTargetIndex" value="-1" />
+
+    <div class="zk-edit-grid-2">
+      <div>
+        <label class="zk-edit-label">สินทรัพย์ (Symbol)</label>
+        <input id="zkEditSymbol" class="zk-edit-input" type="text" placeholder="XAUUSD" />
+      </div>
+      <div>
+        <label class="zk-edit-label">ฝั่ง (Side)</label>
+        <select id="zkEditSide" class="zk-edit-select">
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="zk-edit-grid-3">
+      <div>
+        <label class="zk-edit-label">Lot</label>
+        <input id="zkEditLot" class="zk-edit-input" type="number" step="any" />
+      </div>
+      <div>
+        <label class="zk-edit-label">ราคาเข้า</label>
+        <input id="zkEditEntry" class="zk-edit-input" type="number" step="any" />
+      </div>
+      <div>
+        <label class="zk-edit-label">ราคาออก</label>
+        <input id="zkEditExit" class="zk-edit-input" type="number" step="any" />
+      </div>
+    </div>
+
+    <div class="zk-edit-grid-2">
+      <div>
+        <label class="zk-edit-label">กำไร/ขาดทุน ($) *ใส่ - หากแพ้</label>
+        <input id="zkEditPnl" class="zk-edit-input" type="number" step="any" />
+      </div>
+      <div>
+        <label class="zk-edit-label">ค่าธรรมเนียมเพิ่ม ($)</label>
+        <input id="zkEditFee" class="zk-edit-input" type="number" step="any" />
+      </div>
+    </div>
+
+    <div>
+      <label class="zk-edit-label">วัน-เวลาที่ปิดออเดอร์</label>
+      <input id="zkEditTime" class="zk-edit-input" type="text" placeholder="2026.12.14 21:46:39" />
+    </div>
+
+    <button id="zkSaveEditOrderBtn" type="button" class="zk-edit-save-btn">บันทึกการแก้ไข</button>
+  </div>
+</div>
+
+<script id="zk-edit-order-script">
+(function () {
+  function detectTradesStorageKey() {
+    const preferred = ['zuperkit_trades', 'zk_trades', 'trades', 'zuperkit_orders'];
+    for (const k of preferred) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw && raw.trim().startsWith('[')) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length > 0) return k;
+        }
+      } catch (e) {}
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw && raw.trim().startsWith('[')) {
+          const arr = JSON.parse(raw);
+          if (
+            Array.isArray(arr) &&
+            arr.length > 0 &&
+            typeof arr[0] === 'object' &&
+            arr[0] !== null &&
+            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0])
+          ) {
+            return k;
+          }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function loadTradesList() {
+    const key = detectTradesStorageKey();
+    if (!key) return { key: null, list: [] };
+    try {
+      const list = JSON.parse(localStorage.getItem(key) || '[]');
+      return { key, list: Array.isArray(list) ? list : [] };
+    } catch (e) {
+      return { key, list: [] };
+    }
+  }
+
+  function findTradeIndexFromRow(rowEl, list) {
+    const cells = Array.from(rowEl.querySelectorAll('td'));
+    if (!cells.length) return -1;
+
+    const rowNumText = (cells[0].textContent || '').replace(/[^\d]/g, '');
+    const rowTimeText = cells[1] ? (cells[1].textContent || '').trim() : '';
+    const rowSymbolText = cells[2] ? (cells[2].textContent || '').trim() : '';
+
+    // 1. จับคู่จากเวลาปิดออเดอร์ + สินทรัพย์ (แม่นยำสุดแม้ตารางจะเรียงจากใหม่ไปเก่า)
+    if (rowTimeText) {
+      const exactIdx = list.findIndex((item) => {
+        const t = String(item.closeTime || item.time || item.date || item.closedAt || '').trim();
+        const sym = String(item.symbol || item.pair || item.asset || '').trim();
+        return t === rowTimeText && (!rowSymbolText || sym === rowSymbolText);
+      });
+      if (exactIdx !== -1) return exactIdx;
+    }
+
+    // 2. สำรอง: จับคู่จากลำดับเลข # ในคอลัมน์แรก (1-based index)
+    const num = parseInt(rowNumText, 10);
+    if (!isNaN(num) && num >= 1 && num <= list.length) {
+      return num - 1;
+    }
+    return -1;
+  }
+
+  function openEditModalForIndex(idx) {
+    const { key, list } = loadTradesList();
+    if (!key || idx < 0 || idx >= list.length) return;
+
+    const item = list[idx];
+    document.getElementById('zkEditTargetIndex').value = String(idx);
+    document.getElementById('zkEditSymbol').value = item.symbol || item.pair || item.asset || '';
+
+    const rawSide = String(item.side || item.type || item.direction || 'Buy').toLowerCase();
+    document.getElementById('zkEditSide').value = rawSide.includes('sell') ? 'Sell' : 'Buy';
+
+    document.getElementById('zkEditLot').value = item.lot ?? item.volume ?? item.size ?? '';
+    document.getElementById('zkEditEntry').value = item.entry ?? item.openPrice ?? item.entryPrice ?? '';
+    document.getElementById('zkEditExit').value = item.exit ?? item.closePrice ?? item.exitPrice ?? '';
+    document.getElementById('zkEditPnl').value = item.pnl ?? item.profit ?? item.amount ?? 0;
+    document.getElementById('zkEditFee').value = item.fee ?? item.swap ?? item.commission ?? 0;
+    document.getElementById('zkEditTime').value = item.closeTime || item.time || item.date || item.closedAt || '';
+
+    const modal = document.getElementById('zkEditOrderModal');
+    if (modal) modal.classList.add('is-open');
+  }
+
+  function closeEditModal() {
+    const modal = document.getElementById('zkEditOrderModal');
+    if (modal) modal.classList.remove('is-open');
+  }
+
+  function saveEditedTrade() {
+    const idx = parseInt(document.getElementById('zkEditTargetIndex').value, 10);
+    const { key, list } = loadTradesList();
+    if (!key || isNaN(idx) || idx < 0 || idx >= list.length) {
+      closeEditModal();
+      return;
+    }
+
+    const orig = list[idx];
+    const updated = Object.assign({}, orig);
+
+    const newSymbol = (document.getElementById('zkEditSymbol').value || '').trim().toUpperCase();
+    const newSide = document.getElementById('zkEditSide').value || 'Buy';
+    const newLot = parseFloat(document.getElementById('zkEditLot').value);
+    const newEntry = parseFloat(document.getElementById('zkEditEntry').value);
+    const newExit = parseFloat(document.getElementById('zkEditExit').value);
+    const newPnl = parseFloat(document.getElementById('zkEditPnl').value);
+    const newFee = parseFloat(document.getElementById('zkEditFee').value);
+    const newTime = (document.getElementById('zkEditTime').value || '').trim();
+
+    if ('symbol' in updated || !('pair' in updated)) updated.symbol = newSymbol;
+    if ('pair' in updated) updated.pair = newSymbol;
+
+    if ('side' in updated || !('type' in updated)) updated.side = newSide;
+    if ('type' in updated) updated.type = newSide;
+
+    if (!isNaN(newLot)) {
+      if ('lot' in updated || !('volume' in updated)) updated.lot = newLot;
+      if ('volume' in updated) updated.volume = newLot;
+    }
+    if (!isNaN(newEntry)) {
+      if ('entry' in updated || !('openPrice' in updated)) updated.entry = newEntry;
+      if ('openPrice' in updated) updated.openPrice = newEntry;
+      if ('entryPrice' in updated) updated.entryPrice = newEntry;
+    }
+    if (!isNaN(newExit)) {
+      if ('exit' in updated || !('closePrice' in updated)) updated.exit = newExit;
+      if ('closePrice' in updated) updated.closePrice = newExit;
+      if ('exitPrice' in updated) updated.exitPrice = newExit;
+    }
+    if (!isNaN(newPnl)) {
+      if ('pnl' in updated || !('profit' in updated)) updated.pnl = newPnl;
+      if ('profit' in updated) updated.profit = newPnl;
+    }
+    if (!isNaN(newFee)) {
+      if ('fee' in updated || !('swap' in updated)) updated.fee = newFee;
+      if ('swap' in updated) updated.swap = newFee;
+    }
+    if (newTime) {
+      if ('closeTime' in updated || (!('time' in updated) && !('date' in updated))) updated.closeTime = newTime;
+      if ('time' in updated) updated.time = newTime;
+      if ('date' in updated) updated.date = newTime;
+    }
+
+    list[idx] = updated;
+    localStorage.setItem(key, JSON.stringify(list));
+    closeEditModal();
+
+    if (typeof window.renderAll === 'function') {
+      window.renderAll();
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function injectEditButtonsIntoTable() {
+    const rows = Array.from(document.querySelectorAll('table tbody tr'));
+    if (!rows.length) return;
+
+    const { list } = loadTradesList();
+    if (!list.length) return;
+
+    rows.forEach((tr) => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length < 6) return;
+      const lastCell = cells[cells.length - 1];
+      if (!lastCell || lastCell.querySelector('.zk-edit-row-btn')) return;
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'zk-edit-row-btn';
+      editBtn.title = 'แก้ไขออเดอร์';
+      editBtn.textContent = '✎';
+
+      editBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const latest = loadTradesList().list;
+        const targetIdx = findTradeIndexFromRow(tr, latest);
+        if (targetIdx !== -1) {
+          openEditModalForIndex(targetIdx);
+        }
+      });
+
+      lastCell.insertBefore(editBtn, lastCell.firstChild);
+    });
+  }
+
+  function bindEditModalEvents() {
+    const closeBtn = document.getElementById('zkCloseEditModalBtn');
+    const saveBtn = document.getElementById('zkSaveEditOrderBtn');
+    const modal = document.getElementById('zkEditOrderModal');
+
+    if (closeBtn && !closeBtn.dataset.bound) {
+      closeBtn.dataset.bound = '1';
+      closeBtn.addEventListener('click', closeEditModal);
+    }
+    if (saveBtn && !saveBtn.dataset.bound) {
+      saveBtn.dataset.bound = '1';
+      saveBtn.addEventListener('click', saveEditedTrade);
+    }
+    if (modal && !modal.dataset.bound) {
+      modal.dataset.bound = '1';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeEditModal();
+      });
+    }
+  }
+
+  bindEditModalEvents();
+  injectEditButtonsIntoTable();
+  setInterval(injectEditButtonsIntoTable, 700);
+})();
+</script>
 </body>
 </html>
