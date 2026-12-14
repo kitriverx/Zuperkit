@@ -1598,27 +1598,14 @@ backdrop-filter: none;
   });
   setTimeout(applyEnNow, 400);
 })();
-</script>
-      <!-- Zuperkit Order Editor Modal & Row Edit Button -->
-<style id="zk-edit-order-style">
-  .zk-edit-row-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    margin-right: 6px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(59, 130, 246, 0.22);
-    color: #93c5fd;
-    font-size: 12px;
+<!-- Zuperkit Tap-Row Order Editor -->
+<style id="zk-tap-edit-style">
+  table tbody tr {
     cursor: pointer;
-    vertical-align: middle;
+    transition: background-color 0.15s ease;
   }
-  .zk-edit-row-btn:hover {
-    background: rgba(59, 130, 246, 0.4);
-    color: #ffffff;
+  table tbody tr:hover {
+    background-color: rgba(59, 130, 246, 0.12) !important;
   }
   #zkEditOrderModal {
     position: fixed;
@@ -1628,7 +1615,7 @@ backdrop-filter: none;
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(0, 0, 0, 0.82);
+    background: rgba(0, 0, 0, 0.84);
     backdrop-filter: blur(6px);
   }
   #zkEditOrderModal.is-open {
@@ -1644,7 +1631,7 @@ backdrop-filter: none;
     border-radius: 20px;
     padding: 18px;
     color: #f9fafb;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
   }
   .zk-edit-grid-2 {
     display: grid;
@@ -1664,7 +1651,8 @@ backdrop-filter: none;
     color: #9ca3af;
     margin-bottom: 4px;
   }
-  .zk-edit-input, .zk-edit-select {
+  .zk-edit-input,
+  .zk-edit-select {
     width: 100%;
     padding: 8px 10px;
     border-radius: 10px;
@@ -1691,7 +1679,7 @@ backdrop-filter: none;
 <div id="zkEditOrderModal" role="dialog" aria-modal="true">
   <div id="zkEditOrderCard">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div id="zkEditModalTitle" style="font-size:15px;font-weight:700;">✎ แก้ไขออเดอร์ที่บันทึกไว้</div>
+      <div id="zkEditModalTitle" style="font-size:15px;font-weight:700;">แก้ไขออเดอร์ที่บันทึกไว้</div>
       <button id="zkCloseEditModalBtn" type="button" style="padding:4px 10px;border-radius:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;cursor:pointer;">✕</button>
     </div>
 
@@ -1746,7 +1734,7 @@ backdrop-filter: none;
   </div>
 </div>
 
-<script id="zk-edit-order-script">
+<script id="zk-tap-edit-script">
 (function () {
   function detectTradesStorageKey() {
     const preferred = ['zuperkit_trades', 'zk_trades', 'trades', 'zuperkit_orders'];
@@ -1800,7 +1788,6 @@ backdrop-filter: none;
     const rowTimeText = cells[1] ? (cells[1].textContent || '').trim() : '';
     const rowSymbolText = cells[2] ? (cells[2].textContent || '').trim() : '';
 
-    // 1. จับคู่จากเวลาปิดออเดอร์ + สินทรัพย์ (แม่นยำสุดแม้ตารางจะเรียงจากใหม่ไปเก่า)
     if (rowTimeText) {
       const exactIdx = list.findIndex((item) => {
         const t = String(item.closeTime || item.time || item.date || item.closedAt || '').trim();
@@ -1810,7 +1797,6 @@ backdrop-filter: none;
       if (exactIdx !== -1) return exactIdx;
     }
 
-    // 2. สำรอง: จับคู่จากลำดับเลข # ในคอลัมน์แรก (1-based index)
     const num = parseInt(rowNumText, 10);
     if (!isNaN(num) && num >= 1 && num <= list.length) {
       return num - 1;
@@ -1910,38 +1896,32 @@ backdrop-filter: none;
     }
   }
 
-  function injectEditButtonsIntoTable() {
-    const rows = Array.from(document.querySelectorAll('table tbody tr'));
-    if (!rows.length) return;
+  // แตะที่แถวออเดอร์ในตารางเพื่อเปิดหน้าแก้ไขทันที (ยกเว้นกดปุ่มลบ)
+  document.addEventListener('click', function (e) {
+    const modal = document.getElementById('zkEditOrderModal');
+    if (modal && modal.contains(e.target)) return;
+
+    const row = e.target.closest('table tbody tr');
+    if (!row) return;
+
+    // ปล่อยให้ปุ่มลบทำงานตามปกติถ้าแตะโดนปุ่มหรือคอลัมน์สุดท้ายที่เป็นปุ่มลบ
+    const clickedButton = e.target.closest('button');
+    if (clickedButton) return;
+
+    const cells = Array.from(row.querySelectorAll('td'));
+    const lastCell = cells[cells.length - 1];
+    if (lastCell && lastCell.contains(e.target) && lastCell.querySelector('button')) {
+      return;
+    }
 
     const { list } = loadTradesList();
-    if (!list.length) return;
-
-    rows.forEach((tr) => {
-      const cells = tr.querySelectorAll('td');
-      if (cells.length < 6) return;
-      const lastCell = cells[cells.length - 1];
-      if (!lastCell || lastCell.querySelector('.zk-edit-row-btn')) return;
-
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'zk-edit-row-btn';
-      editBtn.title = 'แก้ไขออเดอร์';
-      editBtn.textContent = '✎';
-
-      editBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const latest = loadTradesList().list;
-        const targetIdx = findTradeIndexFromRow(tr, latest);
-        if (targetIdx !== -1) {
-          openEditModalForIndex(targetIdx);
-        }
-      });
-
-      lastCell.insertBefore(editBtn, lastCell.firstChild);
-    });
-  }
+    const targetIdx = findTradeIndexFromRow(row, list);
+    if (targetIdx !== -1) {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditModalForIndex(targetIdx);
+    }
+  }, true);
 
   function bindEditModalEvents() {
     const closeBtn = document.getElementById('zkCloseEditModalBtn');
@@ -1965,9 +1945,5 @@ backdrop-filter: none;
   }
 
   bindEditModalEvents();
-  injectEditButtonsIntoTable();
-  setInterval(injectEditButtonsIntoTable, 700);
 })();
 </script>
-</body>
-</html>
