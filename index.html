@@ -1598,8 +1598,10 @@ backdrop-filter: none;
   });
   setTimeout(applyEnNow, 400);
 })();
-<!-- Zuperkit Tap-Row Order Editor -->
-<style id="zk-tap-edit-style">
+
+</script>
+<!-- Zuperkit Double-Tap Order Editor -->
+<style id="zk-dbltap-edit-style">
   table tbody tr {
     cursor: pointer;
     transition: background-color 0.15s ease;
@@ -1734,7 +1736,7 @@ backdrop-filter: none;
   </div>
 </div>
 
-<script id="zk-tap-edit-script">
+<script id="zk-dbltap-edit-script">
 (function () {
   function detectTradesStorageKey() {
     const preferred = ['zuperkit_trades', 'zk_trades', 'trades', 'zuperkit_orders'];
@@ -1759,7 +1761,7 @@ backdrop-filter: none;
             arr.length > 0 &&
             typeof arr[0] === 'object' &&
             arr[0] !== null &&
-            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0])
+            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0] || 'entry' in arr[0])
           ) {
             return k;
           }
@@ -1780,26 +1782,43 @@ backdrop-filter: none;
     }
   }
 
-  function findTradeIndexFromRow(rowEl, list) {
-    const cells = Array.from(rowEl.querySelectorAll('td'));
-    if (!cells.length) return -1;
+  function findRowContainer(target) {
+    const tr = target.closest('table tbody tr, tr');
+    if (tr && !tr.closest('thead')) return tr;
 
-    const rowNumText = (cells[0].textContent || '').replace(/[^\d]/g, '');
-    const rowTimeText = cells[1] ? (cells[1].textContent || '').trim() : '';
-    const rowSymbolText = cells[2] ? (cells[2].textContent || '').trim() : '';
+    let el = target;
+    for (let i = 0; i < 7 && el && el !== document.body; i++) {
+      const txt = (el.textContent || '').trim();
+      const hasDate = /\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/.test(txt);
+      const hasSide = /\b(Buy|Sell)\b/i.test(txt);
+      const dateMatches = txt.match(/\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/g) || [];
+      if (hasDate && hasSide && dateMatches.length === 1) {
+        return el;
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function findTradeIndexFromRow(rowEl, list) {
+    const fullText = (rowEl.textContent || '').replace(/\s+/g, ' ').trim();
+    const dateMatch = fullText.match(/(\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
+    const rowTimeText = dateMatch ? dateMatch[1] : '';
 
     if (rowTimeText) {
       const exactIdx = list.findIndex((item) => {
-        const t = String(item.closeTime || item.time || item.date || item.closedAt || '').trim();
-        const sym = String(item.symbol || item.pair || item.asset || '').trim();
-        return t === rowTimeText && (!rowSymbolText || sym === rowSymbolText);
+        const t = String(item.closeTime || item.time || item.date || item.closedAt || item.timestamp || '').trim();
+        return t === rowTimeText || t.includes(rowTimeText) || rowTimeText.includes(t);
       });
       if (exactIdx !== -1) return exactIdx;
     }
 
-    const num = parseInt(rowNumText, 10);
-    if (!isNaN(num) && num >= 1 && num <= list.length) {
-      return num - 1;
+    const numMatch = fullText.match(/^#?\s*(\d+)\b/);
+    if (numMatch) {
+      const num = parseInt(numMatch[1], 10);
+      if (!isNaN(num) && num >= 1 && num <= list.length) {
+        return num - 1;
+      }
     }
     return -1;
   }
@@ -1896,32 +1915,65 @@ backdrop-filter: none;
     }
   }
 
-  // แตะที่แถวออเดอร์ในตารางเพื่อเปิดหน้าแก้ไขทันที (ยกเว้นกดปุ่มลบ)
-  document.addEventListener('click', function (e) {
+  let lastTapTime = 0;
+  let lastTapRowKey = '';
+
+  function triggerEditFromEventTarget(target, e) {
     const modal = document.getElementById('zkEditOrderModal');
-    if (modal && modal.contains(e.target)) return;
+    if (modal && modal.contains(target)) return false;
 
-    const row = e.target.closest('table tbody tr');
-    if (!row) return;
+    const btn = target.closest ? target.closest('button') : null;
+    if (btn) return false;
+    const tText = (target.textContent || '').trim();
+    if (tText === '×' || tText === '✕' || tText === 'X') return false;
 
-    // ปล่อยให้ปุ่มลบทำงานตามปกติถ้าแตะโดนปุ่มหรือคอลัมน์สุดท้ายที่เป็นปุ่มลบ
-    const clickedButton = e.target.closest('button');
-    if (clickedButton) return;
-
-    const cells = Array.from(row.querySelectorAll('td'));
-    const lastCell = cells[cells.length - 1];
-    if (lastCell && lastCell.contains(e.target) && lastCell.querySelector('button')) {
-      return;
-    }
+    const row = findRowContainer(target);
+    if (!row) return false;
 
     const { list } = loadTradesList();
     const targetIdx = findTradeIndexFromRow(row, list);
-    if (targetIdx !== -1) {
+    if (targetIdx === -1) return false;
+
+    if (e) {
       e.preventDefault();
       e.stopPropagation();
-      openEditModalForIndex(targetIdx);
     }
+    openEditModalForIndex(targetIdx);
+    return true;
+  }
+
+  document.addEventListener('dblclick', function (e) {
+    triggerEditFromEventTarget(e.target, e);
   }, true);
+
+  document.addEventListener('touchend', function (e) {
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    const touch = e.changedTouches[0];
+    const target = document.elementFromPoint(touch.clientX, touch.clientY) || e.target;
+
+    const modal = document.getElementById('zkEditOrderModal');
+    if (modal && modal.contains(target)) return;
+
+    const btn = target.closest ? target.closest('button') : null;
+    if (btn) return;
+    const tText = (target.textContent || '').trim();
+    if (tText === '×' || tText === '✕' || tText === 'X') return;
+
+    const row = findRowContainer(target);
+    if (!row) return;
+
+    const now = Date.now();
+    const rowKey = (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+    if (now - lastTapTime <= 420 && lastTapRowKey === rowKey) {
+      lastTapTime = 0;
+      lastTapRowKey = '';
+      triggerEditFromEventTarget(target, e);
+    } else {
+      lastTapTime = now;
+      lastTapRowKey = rowKey;
+    }
+  }, { passive: false, capture: true });
 
   function bindEditModalEvents() {
     const closeBtn = document.getElementById('zkCloseEditModalBtn');
