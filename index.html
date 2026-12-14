@@ -1972,7 +1972,9 @@ backdrop-filter: none;
 
     const { key, list } = loadTradesList();
     if (!key || !list.length) {
-      alert('ไม่พบข้อมูล trades ในเครื่อง');
+          const keys = [];
+    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    alert('คีย์ในเครื่อง: ' + (keys.join(', ') || 'ว่างเปล่า'));
       return;
     }
 
