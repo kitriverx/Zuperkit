@@ -1735,7 +1735,6 @@ backdrop-filter: none;
     <button id="zkSaveEditOrderBtn" type="button" class="zk-edit-save-btn">บันทึกการแก้ไข</button>
   </div>
 </div>
-
 <script id="zk-dbltap-edit-script">
 (function () {
   function detectTradesStorageKey() {
@@ -1787,12 +1786,12 @@ backdrop-filter: none;
     if (tr && !tr.closest('thead')) return tr;
 
     let el = target;
-    for (let i = 0; i < 7 && el && el !== document.body; i++) {
+    for (let i = 0; i < 8 && el && el !== document.body; i++) {
       const txt = (el.textContent || '').trim();
-      const hasDate = /\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/.test(txt);
       const hasSide = /\b(Buy|Sell)\b/i.test(txt);
-      const dateMatches = txt.match(/\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/g) || [];
-      if (hasDate && hasSide && dateMatches.length === 1) {
+      const hasMoney = /\$/.test(txt) || /[+-]?\d+\.\d{2}/.test(txt);
+      const sideMatches = txt.match(/\b(Buy|Sell)\b/gi) || [];
+      if (hasSide && hasMoney && sideMatches.length === 1 && txt.length < 220) {
         return el;
       }
       el = el.parentElement;
@@ -1801,26 +1800,46 @@ backdrop-filter: none;
   }
 
   function findTradeIndexFromRow(rowEl, list) {
+    if (!list.length) return -1;
     const fullText = (rowEl.textContent || '').replace(/\s+/g, ' ').trim();
-    const dateMatch = fullText.match(/(\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
+    const dateMatch = fullText.match(/(\d{4}[.\-/]\d{2}[.\-/]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
     const rowTimeText = dateMatch ? dateMatch[1] : '';
 
+    // 1. จับคู่จากวัน-เวลาปิดออเดอร์
     if (rowTimeText) {
       const exactIdx = list.findIndex((item) => {
         const t = String(item.closeTime || item.time || item.date || item.closedAt || item.timestamp || '').trim();
-        return t === rowTimeText || t.includes(rowTimeText) || rowTimeText.includes(t);
+        return t === rowTimeText || (t && rowTimeText.includes(t)) || (rowTimeText && t.includes(rowTimeText));
       });
       if (exactIdx !== -1) return exactIdx;
     }
 
-    const numMatch = fullText.match(/^#?\s*(\d+)\b/);
-    if (numMatch) {
-      const num = parseInt(numMatch[1], 10);
-      if (!isNaN(num) && num >= 1 && num <= list.length) {
-        return num - 1;
+    // 2. จับคู่จากตัวเลขกำไร/ขาดทุนในแถวร่วมกับคู่เงิน
+    const pnlMatch = fullText.match(/([+-]?\$?\s*\d+\.\d{2})/);
+    const symMatch = fullText.match(/\b(XAUUSD|BTCUSD|[A-Z]{6,8})\b/i);
+    if (pnlMatch) {
+      const targetNum = parseFloat(pnlMatch[1].replace(/[^\d.-]/g, ''));
+      const targetSym = symMatch ? symMatch[1].toUpperCase() : '';
+      if (!isNaN(targetNum)) {
+        const byPnlIdx = list.findIndex((item) => {
+          const itemPnl = parseFloat(item.pnl ?? item.profit ?? item.amount ?? NaN);
+          const itemSym = String(item.symbol || item.pair || item.asset || '').toUpperCase();
+          const pnlSame = !isNaN(itemPnl) && Math.abs(itemPnl - targetNum) < 0.005;
+          const symSame = !targetSym || !itemSym || itemSym === targetSym;
+          return pnlSame && symSame;
+        });
+        if (byPnlIdx !== -1) return byPnlIdx;
       }
     }
-    return -1;
+
+    // 3. สำรอง: ใช้ลำดับแถวในตาราง (กรณีตารางเรียงจากใหม่ไปเก่าหรือเก่าไปใหม่)
+    const allRows = Array.from(document.querySelectorAll('table tbody tr'));
+    const posInTable = allRows.indexOf(rowEl);
+    if (posInTable !== -1 && posInTable < list.length) {
+      return list.length - 1 - posInTable;
+    }
+
+    return 0;
   }
 
   function openEditModalForIndex(idx) {
@@ -1915,65 +1934,26 @@ backdrop-filter: none;
     }
   }
 
-  let lastTapTime = 0;
-  let lastTapRowKey = '';
-
-  function triggerEditFromEventTarget(target, e) {
+  document.addEventListener('click', function (e) {
     const modal = document.getElementById('zkEditOrderModal');
-    if (modal && modal.contains(target)) return false;
+    if (modal && modal.contains(e.target)) return;
 
-    const btn = target.closest ? target.closest('button') : null;
-    if (btn) return false;
-    const tText = (target.textContent || '').trim();
-    if (tText === '×' || tText === '✕' || tText === 'X') return false;
+    const btn = e.target.closest ? e.target.closest('button') : null;
+    if (btn) return;
+    const tText = (e.target.textContent || '').trim();
+    if (tText === '×' || tText === '✕' || tText === 'X') return;
 
-    const row = findRowContainer(target);
-    if (!row) return false;
+    const row = findRowContainer(e.target);
+    if (!row) return;
 
     const { list } = loadTradesList();
     const targetIdx = findTradeIndexFromRow(row, list);
-    if (targetIdx === -1) return false;
-
-    if (e) {
+    if (targetIdx !== -1) {
       e.preventDefault();
       e.stopPropagation();
+      openEditModalForIndex(targetIdx);
     }
-    openEditModalForIndex(targetIdx);
-    return true;
-  }
-
-  document.addEventListener('dblclick', function (e) {
-    triggerEditFromEventTarget(e.target, e);
   }, true);
-
-  document.addEventListener('touchend', function (e) {
-    if (!e.changedTouches || !e.changedTouches.length) return;
-    const touch = e.changedTouches[0];
-    const target = document.elementFromPoint(touch.clientX, touch.clientY) || e.target;
-
-    const modal = document.getElementById('zkEditOrderModal');
-    if (modal && modal.contains(target)) return;
-
-    const btn = target.closest ? target.closest('button') : null;
-    if (btn) return;
-    const tText = (target.textContent || '').trim();
-    if (tText === '×' || tText === '✕' || tText === 'X') return;
-
-    const row = findRowContainer(target);
-    if (!row) return;
-
-    const now = Date.now();
-    const rowKey = (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-
-    if (now - lastTapTime <= 420 && lastTapRowKey === rowKey) {
-      lastTapTime = 0;
-      lastTapRowKey = '';
-      triggerEditFromEventTarget(target, e);
-    } else {
-      lastTapTime = now;
-      lastTapRowKey = rowKey;
-    }
-  }, { passive: false, capture: true });
 
   function bindEditModalEvents() {
     const closeBtn = document.getElementById('zkCloseEditModalBtn');
