@@ -1737,47 +1737,55 @@ backdrop-filter: none;
 </div>
 <script id="zk-dbltap-edit-script">
 (function () {
-  function detectTradesStorageKey() {
-    const preferred = ['zuperkit_trades', 'zk_trades', 'trades', 'zuperkit_orders'];
-    for (const k of preferred) {
-      try {
-        const raw = localStorage.getItem(k);
-        if (raw && raw.trim().startsWith('[')) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr) && arr.length > 0) return k;
+  function extractArrayFromPayload(parsed) {
+    if (Array.isArray(parsed)) return { arr: parsed, path: null };
+    if (parsed && typeof parsed === 'object') {
+      const candidateKeys = ['trades', 'orders', 'items', 'entries', 'history', 'list', 'data'];
+      for (const k of candidateKeys) {
+        if (Array.isArray(parsed[k])) return { arr: parsed[k], path: k };
+      }
+      for (const k of Object.keys(parsed)) {
+        if (Array.isArray(parsed[k]) && parsed[k].length > 0 && typeof parsed[k][0] === 'object') {
+          return { arr: parsed[k], path: k };
         }
-      } catch (e) {}
+      }
     }
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k) continue;
-      try {
-        const raw = localStorage.getItem(k);
-        if (raw && raw.trim().startsWith('[')) {
-          const arr = JSON.parse(raw);
-          if (
-            Array.isArray(arr) &&
-            arr.length > 0 &&
-            typeof arr[0] === 'object' &&
-            arr[0] !== null &&
-            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0] || 'entry' in arr[0] || 'asset' in arr[0])
-          ) {
-            return k;
-          }
-        }
-      } catch (e) {}
-    }
-    return null;
+    return { arr: null, path: null };
   }
 
-  function loadTradesList() {
-    const key = detectTradesStorageKey();
-    if (!key) return { key: null, list: [] };
-    try {
-      const list = JSON.parse(localStorage.getItem(key) || '[]');
-      return { key, list: Array.isArray(list) ? list : [] };
-    } catch (e) {
-      return { key, list: [] };
+  function loadTradesSource() {
+    const key = localStorage.getItem('zuperkit_journal_v3') ? 'zuperkit_journal_v3' : null;
+    if (key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key));
+        const { arr, path } = extractArrayFromPayload(parsed);
+        if (arr) {
+          return { key, root: parsed, path, list: arr };
+        }
+      } catch (e) {}
+    }
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k === 'zuperkit_lang_v1') continue;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k));
+        const { arr, path } = extractArrayFromPayload(parsed);
+        if (arr) {
+          return { key: k, root: parsed, path, list: arr };
+        }
+      } catch (e) {}
+    }
+    return { key: null, root: null, path: null, list: [] };
+  }
+
+  function saveTradesSource(source, newList) {
+    if (!source || !source.key) return;
+    if (Array.isArray(source.root)) {
+      localStorage.setItem(source.key, JSON.stringify(newList));
+    } else if (source.root && typeof source.root === 'object' && source.path) {
+      source.root[source.path] = newList;
+      localStorage.setItem(source.key, JSON.stringify(source.root));
     }
   }
 
@@ -1849,8 +1857,9 @@ backdrop-filter: none;
   }
 
   function openEditModalForIndex(idx) {
-    const { key, list } = loadTradesList();
-    if (!key || idx < 0 || idx >= list.length) return;
+    const src = loadTradesSource();
+    const list = src.list;
+    if (!src.key || idx < 0 || idx >= list.length) return;
 
     const item = list[idx];
     const indexInput = document.getElementById('zkEditTargetIndex');
@@ -1895,8 +1904,9 @@ backdrop-filter: none;
   function saveEditedTrade() {
     const indexInput = document.getElementById('zkEditTargetIndex');
     const idx = indexInput ? parseInt(indexInput.value, 10) : NaN;
-    const { key, list } = loadTradesList();
-    if (!key || isNaN(idx) || idx < 0 || idx >= list.length) {
+    const src = loadTradesSource();
+    const list = src.list;
+    if (!src.key || isNaN(idx) || idx < 0 || idx >= list.length) {
       closeEditModal();
       return;
     }
@@ -1948,7 +1958,7 @@ backdrop-filter: none;
     }
 
     list[idx] = updated;
-    localStorage.setItem(key, JSON.stringify(list));
+    saveTradesSource(src, list);
     closeEditModal();
 
     if (typeof window.renderAll === 'function') {
@@ -1970,15 +1980,10 @@ backdrop-filter: none;
     const row = findRowContainer(e.target);
     if (!row) return;
 
-    const { key, list } = loadTradesList();
-    if (!key || !list.length) {
-          const keys = [];
-    for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
-    alert('คีย์ในเครื่อง: ' + (keys.join(', ') || 'ว่างเปล่า'));
-      return;
-    }
+    const src = loadTradesSource();
+    if (!src.key || !src.list.length) return;
 
-    const targetIdx = findTradeIndexFromRow(row, list);
+    const targetIdx = findTradeIndexFromRow(row, src.list);
     if (targetIdx !== -1) {
       e.preventDefault();
       e.stopPropagation();
