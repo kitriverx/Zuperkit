@@ -1760,7 +1760,7 @@ backdrop-filter: none;
             arr.length > 0 &&
             typeof arr[0] === 'object' &&
             arr[0] !== null &&
-            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0] || 'entry' in arr[0])
+            ('symbol' in arr[0] || 'pair' in arr[0] || 'pnl' in arr[0] || 'profit' in arr[0] || 'entry' in arr[0] || 'asset' in arr[0])
           ) {
             return k;
           }
@@ -1792,7 +1792,7 @@ backdrop-filter: none;
       const hasSide = /\b(Buy|Sell)\b/i.test(txt);
       const hasMoney = /\$/.test(txt) || /[+-]?\d+\.\d{2}/.test(txt);
       const sideMatches = txt.match(/\b(Buy|Sell)\b/gi) || [];
-      if (hasSide && hasMoney && sideMatches.length === 1 && txt.length < 220) {
+      if (hasSide && hasMoney && sideMatches.length === 1 && txt.length < 240) {
         return el;
       }
       el = el.parentElement;
@@ -1805,7 +1805,6 @@ backdrop-filter: none;
     const cells = Array.from(rowEl.querySelectorAll('td, th')).map((c) => (c.textContent || '').trim());
     const fullText = (rowEl.textContent || '').replace(/\s+/g, ' ').trim();
 
-    // 0. ถ้าคอลัมน์แรกเป็นเลขลำดับ # (เช่น 66, 65, 64...)
     if (cells.length > 0 && /^\d+$/.test(cells[0])) {
       const rowNum = parseInt(cells[0], 10);
       if (rowNum >= 1 && rowNum <= list.length) {
@@ -1813,7 +1812,6 @@ backdrop-filter: none;
       }
     }
 
-    // 1. จับคู่จากวัน-เวลาปิดออเดอร์
     const dateMatch = fullText.match(/(\d{4}[.\-/]\d{2}[.\-/]\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/);
     const rowTimeText = dateMatch ? dateMatch[1] : '';
     if (rowTimeText) {
@@ -1824,7 +1822,6 @@ backdrop-filter: none;
       if (exactIdx !== -1) return exactIdx;
     }
 
-    // 2. จับคู่จากตัวเลขกำไร/ขาดทุนและสินทรัพย์
     const pnlMatch = fullText.match(/([+-]?\$?\s*\d+\.\d{2})/);
     const symMatch = fullText.match(/\b(XAUUSD|BTCUSD|[A-Z]{6,8})\b/i);
     if (pnlMatch) {
@@ -1842,7 +1839,6 @@ backdrop-filter: none;
       }
     }
 
-    // 3. สำรอง: ใช้ลำดับแถวในตาราง
     const allRows = Array.from(document.querySelectorAll('table tbody tr'));
     const posInTable = allRows.indexOf(rowEl);
     if (posInTable !== -1 && posInTable < list.length) {
@@ -1974,7 +1970,12 @@ backdrop-filter: none;
     const row = findRowContainer(e.target);
     if (!row) return;
 
-    const { list } = loadTradesList();
+    const { key, list } = loadTradesList();
+    if (!key || !list.length) {
+      alert('ไม่พบข้อมูล trades ในเครื่อง');
+      return;
+    }
+
     const targetIdx = findTradeIndexFromRow(row, list);
     if (targetIdx !== -1) {
       e.preventDefault();
